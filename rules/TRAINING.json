@@ -1,0 +1,337 @@
+{
+  "claude": {
+    "sessions": {
+      "claude-fix3-status.json": {
+        "exit": 0,
+        "seconds": 1046.5
+      },
+      "claude-build-status.json": {
+        "exit": 143,
+        "seconds": 1797.0
+      },
+      "claude-fix1-status.json": {
+        "exit": 143,
+        "seconds": 1134.2
+      },
+      "claude-fix2-status.json": {
+        "exit": 0,
+        "seconds": 686.5
+      }
+    },
+    "builder_session_wall_seconds": 4664.2,
+    "games": [
+      {
+        "tape": "tapes/final-validation-claude/practice-1",
+        "seats": {
+          "P1": {
+            "player": "dummy-p1",
+            "spec": "dummy:idle",
+            "character": "ryu",
+            "model": null,
+            "effort": null
+          },
+          "P2": {
+            "player": "claude",
+            "spec": "players/claude",
+            "character": "ken",
+            "model": "claude-opus-5-5",
+            "effort": "low"
+          }
+        },
+        "decisions": 146,
+        "result": {
+          "game_id": "practice-1",
+          "status": "complete",
+          "winner": "P2",
+          "rounds": [
+            "P2",
+            "P2"
+          ],
+          "decisions": 146,
+          "paused_reason": null,
+          "paused_player": null,
+          "winner_player": "claude"
+        },
+        "model_seats": {
+          "P2": {
+            "status_counts": {
+              "ok": 135,
+              "broken": 11
+            },
+            "median_seconds": 2.9215
+          }
+        },
+        "source_runtime_sha256": "24278fe3bbce1aa27c4d5c153d3c5a0c6f663462c81ebff72f7d0df37b9a569b",
+        "source_status": "final approved candidate"
+      },
+      {
+        "tape": "tapes/prac01/practice-1",
+        "seats": {
+          "P1": {
+            "player": "claude",
+            "spec": "players/claude",
+            "character": "ryu",
+            "model": "claude-opus-5-5",
+            "effort": "low"
+          },
+          "P2": {
+            "player": "dummy-p2",
+            "spec": "dummy:random:7",
+            "character": "ken",
+            "model": null,
+            "effort": null
+          }
+        },
+        "decisions": 193,
+        "result": {
+          "game_id": "practice-1",
+          "status": "complete",
+          "winner": "P1",
+          "rounds": [
+            "P1",
+            "P1"
+          ],
+          "decisions": 193,
+          "paused_reason": null,
+          "paused_player": null,
+          "winner_player": "claude"
+        },
+        "model_seats": {
+          "P1": {
+            "status_counts": {
+              "ok": 193
+            },
+            "median_seconds": 2.969
+          }
+        },
+        "source_status": "superseded practice source; not a final-source validation"
+      },
+      {
+        "tape": "tapes/prac02/practice-1",
+        "seats": {
+          "P1": {
+            "player": "claude",
+            "spec": "players/claude",
+            "character": "ken",
+            "model": "claude-opus-5-5",
+            "effort": "low"
+          },
+          "P2": {
+            "player": "claude",
+            "spec": "players/claude",
+            "character": "ryu",
+            "model": "claude-opus-5-5",
+            "effort": "low"
+          }
+        },
+        "decisions": 198,
+        "result": null,
+        "model_seats": {
+          "P1": {
+            "status_counts": {
+              "ok": 198
+            },
+            "median_seconds": 3.046
+          },
+          "P2": {
+            "status_counts": {
+              "ok": 198
+            },
+            "median_seconds": 3.0694999999999997
+          }
+        },
+        "source_status": "superseded practice source; not a final-source validation",
+        "status_note": "intentionally stopped for source compliance revision; incomplete"
+      },
+      {
+        "tape": "tapes/prac03/practice-1",
+        "seats": {
+          "P1": {
+            "player": "dummy-p1",
+            "spec": "dummy:random:11",
+            "character": "ryu",
+            "model": null,
+            "effort": null
+          },
+          "P2": {
+            "player": "claude",
+            "spec": "players/claude",
+            "character": "ken",
+            "model": "claude-opus-5-5",
+            "effort": "low"
+          }
+        },
+        "decisions": 45,
+        "result": null,
+        "model_seats": {
+          "P2": {
+            "status_counts": {
+              "ok": 45
+            },
+            "median_seconds": 3.855
+          }
+        },
+        "source_status": "superseded practice source; not a final-source validation",
+        "status_note": "intentionally stopped for source compliance revision; incomplete"
+      }
+    ]
+  },
+  "chatgpt": {
+    "sessions": {
+      "chatgpt-fix5-status.json": {
+        "exit": 0,
+        "seconds": 105.7
+      },
+      "chatgpt-fix3-status.json": {
+        "exit": 0,
+        "seconds": 467.7
+      },
+      "chatgpt-fix4-status.json": {
+        "exit": 0,
+        "seconds": 229.4
+      },
+      "chatgpt-build-status.json": {
+        "exit": 0,
+        "seconds": 451.9
+      },
+      "chatgpt-fix1-status.json": {
+        "exit": 0,
+        "seconds": 229.8
+      },
+      "chatgpt-fix2-status.json": {
+        "exit": 0,
+        "seconds": 283.5
+      }
+    },
+    "builder_session_wall_seconds": 1768.0,
+    "games": [
+      {
+        "tape": "tapes/final-validation-chatgpt/practice-1",
+        "seats": {
+          "P1": {
+            "player": "dummy-p1",
+            "spec": "dummy:idle",
+            "character": "ryu",
+            "model": null,
+            "effort": null
+          },
+          "P2": {
+            "player": "chatgpt",
+            "spec": "players/chatgpt",
+            "character": "ken",
+            "model": "gpt-6.2-astra",
+            "effort": "low"
+          }
+        },
+        "decisions": 104,
+        "result": {
+          "game_id": "practice-1",
+          "status": "complete",
+          "winner": "P2",
+          "rounds": [
+            "P2",
+            "P2"
+          ],
+          "decisions": 104,
+          "paused_reason": null,
+          "paused_player": null,
+          "winner_player": "chatgpt"
+        },
+        "model_seats": {
+          "P2": {
+            "status_counts": {
+              "ok": 104
+            },
+            "median_seconds": 6.224
+          }
+        },
+        "source_runtime_sha256": "d06d74f2da657eab30ff956e2ea80eb3c2767c1ebaee1689b0d16d829ef11fc7",
+        "source_status": "final approved candidate"
+      },
+      {
+        "tape": "tapes/practice-20261206-004726/practice-1",
+        "seats": {
+          "P1": {
+            "player": "dummy-p1",
+            "spec": "dummy:idle",
+            "character": "ryu",
+            "model": null,
+            "effort": null
+          },
+          "P2": {
+            "player": "chatgpt",
+            "spec": "players/chatgpt",
+            "character": "ken",
+            "model": "gpt-6.2-astra",
+            "effort": "low"
+          }
+        },
+        "decisions": 79,
+        "result": {
+          "game_id": "practice-1",
+          "status": "complete",
+          "winner": "P2",
+          "rounds": [
+            "P2",
+            "P2"
+          ],
+          "decisions": 79,
+          "paused_reason": null,
+          "paused_player": null,
+          "winner_player": "chatgpt"
+        },
+        "model_seats": {
+          "P2": {
+            "status_counts": {
+              "ok": 79
+            },
+            "median_seconds": 5.711
+          }
+        },
+        "source_status": "superseded practice source; not a final-source validation"
+      },
+      {
+        "tape": "tapes/practice-20261206-010708/practice-1",
+        "seats": {
+          "P1": {
+            "player": "chatgpt",
+            "spec": "players/chatgpt",
+            "character": "ryu",
+            "model": "gpt-6.2-astra",
+            "effort": "low"
+          },
+          "P2": {
+            "player": "dummy-p2",
+            "spec": "dummy:idle",
+            "character": "ken",
+            "model": null,
+            "effort": null
+          }
+        },
+        "decisions": 105,
+        "result": {
+          "game_id": "practice-1",
+          "status": "complete",
+          "winner": "P1",
+          "rounds": [
+            "P1",
+            "P1"
+          ],
+          "decisions": 105,
+          "paused_reason": null,
+          "paused_player": null,
+          "winner_player": "chatgpt"
+        },
+        "model_seats": {
+          "P1": {
+            "status_counts": {
+              "ok": 105
+            },
+            "median_seconds": 5.917
+          }
+        },
+        "source_status": "superseded practice source; not a final-source validation"
+      }
+    ]
+  }
+}

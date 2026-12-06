@@ -1,0 +1,92 @@
+{
+  "referee_source": "6859eb70c60bcb562c6a5e70ac47c379396c8a23",
+  "player_source": "9125234",
+  "players": {
+    "claude": {
+      "user": "sf2claude",
+      "folder": "/Users/sf2claude/workspace/players/claude",
+      "files": {
+        "run": {
+          "sha256": "bdc577eccbe3203fb53c0e084ee1f836c91baedc4249d922ff08f2e0aa71da8d",
+          "mode": 365
+        },
+        "player.py": {
+          "sha256": "24278fe3bbce1aa27c4d5c153d3c5a0c6f663462c81ebff72f7d0df37b9a569b",
+          "mode": 292
+        },
+        "pngscale.py": {
+          "sha256": "ce5dd0ac90157da9010321c21b830e6596143994ecd98601dcde7322333e810b",
+          "mode": 292
+        },
+        "prompt.md": {
+          "sha256": "2b14c50c371637a3144cb1b05fa2877b32cdf53583287d9bc64430547ea9bec7",
+          "mode": 292
+        }
+      }
+    },
+    "chatgpt": {
+      "user": "sf2chatgpt",
+      "folder": "/Users/sf2chatgpt/workspace/players/chatgpt",
+      "files": {
+        "run": {
+          "sha256": "2aff5025034188e728cca3b856f000d45c2fe8e9d80c368a7b5f5795d6078758",
+          "mode": 365
+        },
+        "player.py": {
+          "sha256": "d06d74f2da657eab30ff956e2ea80eb3c2767c1ebaee1689b0d16d829ef11fc7",
+          "mode": 292
+        },
+        "route.py": {
+          "sha256": "ebf77234960597920848ac7b8937b4a3f4dc6dbae292c5050efca7492f26f991",
+          "mode": 292
+        },
+        "prompt.txt": {
+          "sha256": "48697fcc3e9a682ce46c083021c96a5b5ab4dbe2ef0e082eda654e0e30e64d07",
+          "mode": 292
+        },
+        "catalog.json": {
+          "sha256": "4667a6de48d4c7b6ea1d4ab5b8e00b36aecb3fba24f16200d74d3dc5bff2b309",
+          "mode": 292
+        },
+        "reply.schema.json": {
+          "sha256": "5e28ac6d21e018096b43d5727adaaeb4f7b335f76ca2c1d96822d715a8c173fc",
+          "mode": 292
+        }
+      }
+    }
+  },
+  "assets": {
+    "/Users/Shared/sf2-assets/snes9x_libretro.dylib": {
+      "sha1": "47fae4d34f91098d202aefc4daa208e578ced86f",
+      "sha256": "e911f924314819f29cf5c4c69147818c089dd54fbe02aaf525847f610f55120e",
+      "uid": 0,
+      "mode": 493
+    },
+    "/Users/Shared/sf2-assets/states/start-ken-ryu.state": {
+      "sha1": "40dd1eac6bc91640ffaf3daf39bbcc3cbbff55d1",
+      "sha256": "d01e472d0dc59122054c57ffd28acfd5f3246aea0fe7bff6914ac6fd3fd48937",
+      "uid": 0,
+      "mode": 420
+    },
+    "/Users/Shared/sf2-assets/states/start-ryu-ken.state": {
+      "sha1": "ce947167b65a9df94192d4516d4b386b22f94672",
+      "sha256": "2c0ca264dd150593a9284a296fb555b70736cd939d1f4acfa2f4b3b1e6285532",
+      "uid": 0,
+      "mode": 420
+    },
+    "/Users/Shared/sf2-assets/bin/claude": {
+      "sha1": "ef630da598c82e90f185ef06a18a07f014e903b5",
+      "sha256": "75b51a9f6ec341865954479a8ea2096e4831222816712b51bb32ace1ee45657f",
+      "uid": 0,
+      "mode": 493
+    },
+    "/opt/homebrew/Caskroom/codex/0.174.0/bin/codex": {
+      "sha1": "07a7180dfb14deda0db41895db53af79a62c91f4",
+      "sha256": "5a636cfee64f3f39399a37ba9808fdeb737c6d90c5534dfa90deab7b8b9126c7",
+      "uid": 501,
+      "mode": 493
+    }
+  },
+  "deployment_status": "approved for finals after final-source practice",
+  "runtime_read_only": true
+}

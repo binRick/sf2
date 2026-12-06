@@ -23,7 +23,7 @@ Keep generated voice clips and signatures under ignored `renders/` production di
 Let Richard hear the narrated preview before uploading, as the voice skill specifies.
 
 The current `renders/demo.mp4` is an unnarrated dummy-game validation clip. The referee is independently approved and tested, and both players are built and source-reviewed.
-Final-source practice, deployed freeze checks, finals, narrated match videos and Shorts remain ahead.
+Final-source practice and deployed freeze checks have passed. Finals, narrated match videos and Shorts remain ahead.
 The MK intro voice preview is under `renders/production/voice/`; no match outcome has been narrated.
 
 ## Independent agents and isolation

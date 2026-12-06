@@ -11,7 +11,7 @@ records inputs, replies, timings, states and frame hashes for deterministic repl
 
 The screenshot shows seeded random players. Both independent AI players are now built and source-reviewed; finals have not been played yet.
 The arena, both character orders, recording, resume, live screen and replay are implemented.
-Both independent referee audits approve the tested source; see [referee sign-off](rules/SIGNOFF.md) and [reports and corrections](rules/audits/RESOLUTION.md). [Player source approvals](rules/PLAYER-SIGNOFF.md) record exact hashes and validation scope; final-source practice and freeze verification precede finals.
+Both independent referee audits approve the tested source; see [referee sign-off](rules/SIGNOFF.md) and [reports and corrections](rules/audits/RESOLUTION.md). [Player source approvals](rules/PLAYER-SIGNOFF.md) record exact hashes and validation scope; final-source practice and deployed freeze verification have passed. Finals results are pending.
 This project inherits no MK sign-offs. Player builds await the dedicated SF2 account setup.
 
 Narrated videos and Shorts use Richard’s approved **MK announcer voice, arena 35**.
