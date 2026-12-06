@@ -55,8 +55,9 @@ The referee follows the game. When the round clock runs out, the game decides:
   fighters a round. The referee preserves the ROM's counters, including simultaneous increments;
 - the game ends when either fighter has two rounds or the ROM reaches its end-of-bout state. An ended
   bout with neither fighter on two rounds is recorded with no winner and replayed as a new game.
-  Both fighters reaching two rounds together is also no-winner; a simultaneous credit from 1–0 to 2–1 gives
-  the game to the fighter on two rounds.
+  Both fighters reaching two rounds together is also no-winner; a winner needs at least two rounds and
+  strictly more than the opponent. On this ROM, draws after a KO lead were observed to credit only the
+  trailing fighter, producing 1–1, then end the bout without a winner.
 
 The referee gives plain facts only. It adds no advice, no interpreted distances and no suggestions.
 

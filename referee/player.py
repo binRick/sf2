@@ -458,14 +458,17 @@ class PlayerProcess:
             if pending.done() and not pending.cancelled():
                 got = pending.result()
         except OSError:  # the decide message could not be written: down, like a closed stdout
-            if self._proc.returncode is None and not self._eof:
-                self._down("stdin_closed")
-            got = _EXITED
+            self._down(self.exit_reason or "stdin_closed", resolve=False)
+            await self._reader_caught_up(self.down_at or time.monotonic())
+            self._drain()
+            got = pending.result() if pending.done() and not pending.cancelled() else _EXITED
         finally:
             self._current = self._pending = None
             # Keep the dispatch/deadline until the next ask. The referee may still
             # be adjudicating this decision while down_reason waits for an exit.
         if got is _EXITED:
+            if self.down_at is not None and self.down_at > deadline:
+                return self._answer("late", None, None, None, timeout_s, dispatched, None)
             seconds = time.monotonic() - dispatched
             return self._answer("down", None, None, await self.down_reason(), seconds, dispatched, None)
         if got is None:
@@ -714,7 +717,13 @@ class PlayerProcess:
 
     async def _watch_exit(self) -> None:
         """The player's own process exiting makes it down, even if its children still hold the pipes."""
-        self._down(f"exit:{await self._exited()}")
+        self._down(f"exit:{await self._exited()}", resolve=False)
+        # A reader may already have timestamped a complete reply but still be
+        # classifying it. Record the exit now; settle those earlier bytes before
+        # deciding that the pending request had no answer.
+        await self._reader_caught_up(self.down_at)
+        self._drain()
+        self._resolve(_EXITED)
 
     async def _exited(self) -> int:
         """The player's exit code once its own process has exited. Process.wait() isn't used because it also
@@ -723,13 +732,14 @@ class PlayerProcess:
             await asyncio.sleep(EXIT_POLL_S)
         return self._proc.returncode
 
-    def _down(self, reason: str) -> None:
+    def _down(self, reason: str, *, resolve: bool = True) -> None:
         """Down now: its process was seen to exit, or a message could not be written to it."""
         self._mark_down(time.monotonic())
         if self._exit_reason is None:
             self._exit_reason = reason
             self._note(f"player down: {reason}")
-        self._resolve(_EXITED)
+        if resolve:
+            self._resolve(_EXITED)
 
     def _signal_group(self, sig: int) -> None:
         try:

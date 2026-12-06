@@ -137,7 +137,7 @@ async def test_a_side_that_misses_its_deadline_and_then_exits_does_not_void_it(c
     g = await game(fast, tmp_path, player(), player(before=0.45, reply="sys.exit(0)"))
     try:
         answers, down = await ask_with_a_busy_referee(g, 1.0)
-        assert down == {} and answers["P1"].status == "ok" and answers["P2"].status in ("late", "down")
+        assert down == {} and answers["P1"].status == "ok" and answers["P2"].status == "late"
     finally:
         await stop(g)
 
@@ -160,8 +160,79 @@ async def test_stdout_closing_after_its_deadline_keeps_the_decision(cfg, tmp_pat
         answers, down = await task
         other = 'P2' if lost == 'P1' else 'P1'
         assert down == {} and answers[other].status == 'ok'
-        assert answers[lost].status in ('late', 'down')
+        assert answers[lost].status == 'late'
         assert g.players[lost]._proc.returncode is None
         assert g.players[lost].down_at > answers[lost].dispatched + fast.answer_timeout_s
+    finally:
+        await stop(g)
+
+
+@pytest.mark.parametrize('lost', ['P1','P2'])
+async def test_exit_cannot_erase_a_reply_already_timestamped_by_the_reader(cfg, tmp_path, monkeypatch, lost):
+    import threading
+    from referee import player as player_mod
+    received, release = threading.Event(), threading.Event()
+    classify = player_mod._classify
+    def delayed(raw, *, overlong):
+        if threading.current_thread().name == lost+'-out' and not received.is_set():
+            received.set()
+            release.wait(2)
+        return classify(raw, overlong=overlong)
+    monkeypatch.setattr(player_mod, '_classify', delayed)
+    exits = player(after=0.05)
+    g = await game(cfg,tmp_path,exits if lost=='P1' else player(), exits if lost=='P2' else player())
+    try:
+        task = asyncio.create_task(g._ask_both(messages()))
+        assert await asyncio.to_thread(received.wait, 1)
+        limit = time.monotonic()+1
+        while g.players[lost].down_at is None and time.monotonic()<limit:
+            await asyncio.sleep(0.005)
+        assert g.players[lost].down_at is not None
+        await asyncio.sleep(0.02)
+        release.set()
+        answers, down = await task
+        assert down == {} and all(a.status=='ok' for a in answers.values())
+        assert answers[lost].received < g.players[lost].down_at
+    finally:
+        release.set()
+        await stop(g)
+
+
+@pytest.mark.parametrize('lost', ['P1','P2'])
+async def test_tenth_failure_and_other_disconnect_reset_both_seats_on_resume(cfg, tmp_path, monkeypatch, lost):
+    import dataclasses
+    from referee.facts import Facts,Fighter,Phase
+    from referee.tape import TapeReader,TapeWriter
+    f = Facts(99,Phase.FIGHTING,Fighter(176,205,192,0,'ryu'),Fighter(176,307,192,0,'ken'))
+    class Counter:
+        frame_count=0
+        def frame_png(self):return b'png'
+        def ram(self):return b''
+        def step(self, a,b):
+            self.frame_count+=1
+            return 'frame'
+        def save_state(self):return self.frame_count.to_bytes(4,'little')
+        def load_state(self,data):self.frame_count=int.from_bytes(data,'little')
+    fast = dataclasses.replace(cfg,answer_timeout_s=0.15)
+    closes = player(before=0.22, reply="(__import__('os').close(1), __import__('time').sleep(30))")
+    broken = player(reply="json.dumps({'decision':n,'frames':[],'say':'Bad.'})")
+    g = await game(fast,tmp_path,closes if lost=='P1' else broken,closes if lost=='P2' else broken)
+    g.emu=Counter()
+    g.tape=TapeWriter(tmp_path,{},start_state=b'\x00'*4)
+    other='P2' if lost=='P1' else 'P1'
+    g.failures={lost:4,other:9}
+    monkeypatch.setattr(game_mod,'read_facts',lambda ram:f)
+    try:
+        task=asyncio.create_task(g._decide(f))
+        await asyncio.sleep(0.02)
+        time.sleep(0.45)
+        result=await task
+        assert result.status=='paused' and result.paused_player=='P1,P2' and result.decisions==1
+        assert g.emu.frame_count==12
+        decisions=[r for r in TapeReader(tmp_path).effective_records() if r['type']=='decision']
+        assert decisions[0]['answers'][lost]['status']=='late'
+        resumed=game_mod._Game(Counter(),g.spec,fast,tmp_path,None)
+        resumed._open_tape(True)
+        assert resumed.failures=={'P1':0,'P2':0}
     finally:
         await stop(g)

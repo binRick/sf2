@@ -1,0 +1,8 @@
+{
+  "rom_sha1": "a05554ed1c93911c47312107d95a7fdddc123ff3",
+  "core_sha1": "47fae4d34f91098d202aefc4daa208e578ced86f",
+  "states": {
+    "start-ken-ryu.state": "40dd1eac6bc91640ffaf3daf39bbcc3cbbff55d1",
+    "start-ryu-ken.state": "ce947167b65a9df94192d4516d4b386b22f94672"
+  }
+}

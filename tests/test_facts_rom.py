@@ -105,16 +105,18 @@ def test_attack_strengths_match_the_six_physical_buttons(emu, start_ss):
     for attack in ['LP', 'MP', 'HP', 'LK', 'MK', 'HK']:
         f = read_facts(at(emu, start_ss, FIGHT_READY+f';40:right|-;3:{attack}|-;40:-|-'))
         damage[attack] = MAX_HEALTH - f.p2.health
-    assert 0 < damage['LP'] < damage['MP'] < damage['HP']
-    assert 0 < damage['LK'] < damage['MK'] < damage['HK']
+    assert damage == {'LP':6, 'MP':23, 'HP':31, 'LK':13, 'MK':23, 'HK':36}
 
 
 @pytest.mark.parametrize('tied', [False, True])
-def test_draws_after_ko_rounds_end_without_a_false_two_round_winner(emu, start_ss, tied):
+@pytest.mark.parametrize('leader', ['P1','P2'])
+def test_draws_after_ko_rounds_end_without_a_false_two_round_winner(emu, start_ss, tied, leader):
     mirrored = ROUND_WIN_P1.replace('right|-','-|left').replace('HP|-','-|HP')
-    script = FIGHT_READY+ROUND_WIN_P1+(mirrored if tied else '')
+    first, second = (ROUND_WIN_P1,mirrored) if leader=='P1' else (mirrored,ROUND_WIN_P1)
+    script = FIGHT_READY+first+(second if tied else '')
     f = read_facts(at(emu,start_ss,script))
-    assert (f.p1.rounds_won,f.p2.rounds_won) == (1, 1 if tied else 0)
+    initial = (1,1) if tied else ((1,0) if leader=='P1' else (0,1))
+    assert (f.p1.rounds_won,f.p2.rounds_won) == initial
     changes, previous = [], (f.p1.rounds_won,f.p2.rounds_won)
     for _ in range(15000):
         emu.step([], [])
@@ -126,4 +128,4 @@ def test_draws_after_ko_rounds_end_without_a_false_two_round_winner(emu, start_s
         if f.phase == Phase.GAME_OVER:
             break
     assert f.phase == Phase.GAME_OVER and counts == (1, 1)
-    assert changes == ([] if tied else [((1, 0), (1, 1))])
+    assert changes == ([] if tied else [(initial, (1, 1))])

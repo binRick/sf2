@@ -96,7 +96,7 @@ def _run(coro_fn, cfg, match_dir: Path, screen, *args) -> int:
 
     try:
         state = asyncio.run(coro_fn(cfg, match_dir, *args, screen))
-    except StalePlayerError as e:
+    except (StalePlayerError, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 1
     finally:

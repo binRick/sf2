@@ -31,3 +31,23 @@ Their complete reports are recorded beside this file. Corrections require a seco
 
 The first audit snapshot contained 71 source/document files. This packaging omission did not alter the reviewed
 rules or referee bytes, but limited conclusions about empty seed folders. No MK player source was exposed.
+
+## Second review
+
+Claude signed off the source at `2b42f17` (static review). ChatGPT closed every original blocker but
+reproduced two additional races and withheld sign-off; unanimous approval has not yet been obtained.
+The full Python suite on `2b42f17` passed all 354 tests on mini, including ROM and video checks.
+
+Corrections staged for the next review:
+
+- Exit observation records the down timestamp immediately, but the exit watcher waits for reader chunks
+  already received through that time before resolving a pending answer as unanswered. A failed stdin write
+  follows the same settlement path. Real-process, delayed-reader regressions cover both exiting seats.
+- A completed decision that reaches the failure-streak limit also records every already-observed disconnect.
+  A regression combines one seat's tenth failure with the opponent's post-deadline stdout closure, runs the
+  twelve frames, and reconstructs resume to verify that both failure streaks restart at zero, in either seat.
+- Missing a deadline remains `late` in the completed decision and screen statistics, with a later disconnect
+  recorded separately as the pause reason.
+- Nonblocking observations: exact per-button damage checks catch swapped punches/kicks; KO/draw paths include
+  both leading seats; the rules distinguish the observed trailing-only draw credit; mid-match screenshot
+  validation errors produce a clean refusal instead of a traceback.

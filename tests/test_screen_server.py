@@ -218,3 +218,13 @@ def test_the_left_panel_is_each_game_s_p1_as_the_seats_swap(tmp_path):
         assert (st["right"]["ai"], st["right"]["side"], st["right"]["games_won"]) == (cfg.players["claude"].ai, "P2", 0)
     finally:
         p.close()
+
+
+def test_mid_match_screenshot_refusal_is_reported_without_a_traceback(tmp_path, capsys):
+    from referee.__main__ import _run
+    from referee.match import ShotsRootError
+    async def refused(*args):
+        raise ShotsRootError('screenshot directory became writable')
+    assert _run(refused, None, tmp_path, None) == 1
+    err = capsys.readouterr().err
+    assert 'refused: screenshot directory became writable' in err and 'Traceback' not in err

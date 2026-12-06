@@ -322,6 +322,7 @@ class _Game:
         out = {s: f"{s} down: {self.failures[s]} failed answers in a row" for s in SIDES
                if self.failures[s] >= self.cfg.down_after_failures}
         if out:  # the failing decision stands; the match pauses after it (on resume, from the streaks if need be)
+            out.update(await self._lost())  # every already-down seat must reset its streak on resume
             return self._down(d, out)
         return None
 
