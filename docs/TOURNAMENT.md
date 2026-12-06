@@ -1,0 +1,70 @@
+# SF2 multi-model league
+
+Eight local models enter a separate facts-only league. The earlier screenshot-based
+Sol/Astra exhibition and paused Claude finals retain their original records.
+No Codex calls are made by the new players, scheduler, verifier, or renderer.
+
+Field: Qwen3 4B, Qwen 2.5 3B, Llama 3.2 3B, Gemma3 4B, Phi4 Mini,
+Granite 3.3 2B, Mistral 7B, and DeepSeek R1 7B. These are intended entrants;
+installed model digests and genuine paired preflights must confirm eligibility.
+Downloads and preflight failures are not tournament losses.
+
+Every model receives identical selected RAM facts, the common prompt, its own last
+two decisions, and a sixty-second answer deadline. No screenshot or tools go to
+these models. Every decision chooses six direction codes and attack-button sets, each lasting two frames. The schema
+permits only legal directional combinations, and the same mechanical mapping is
+used for every model.
+The adapter only expands those sets into twelve frames. It never repairs invalid
+plans or supplies a strategy fallback. Invalid answers follow the existing
+referee's published rules and are retained in the tape.
+
+Seven circle rounds contain four pairings each. Each pairing plays two games,
+swapping models between Ryu/P1 and Ken/P2: **56 league games**, fourteen per model.
+Each game is first to two rounds. Standings use game wins plus half a point for a
+draw, then round difference, then the predeclared model ID for seeding only.
+Tied standings are reported as such; ID order is not evidence of model strength.
+The top four enter first-to-two-game semifinals (1 vs 4, 2 vs 3) and a final.
+The first two games swap seats. Subsequent seat assignments use a deterministic
+SHA-256 draw of the tournament ID and series name, declared in the scheduler.
+A series with no winner after five games stops for review rather than inventing
+an outcome. No generalized intelligence ranking follows from these matches.
+
+## Runtime
+
+- Controller/status: `renders/tournament-20261206/STATUS.json`.
+- Frozen referee, protocol, model IDs and native player hashes: `FREEZE.json`.
+- Model endpoint: loopback port 11438, forwarded privately over SSH.
+- SSD: `/Volumes/SharedSSD/projects/sf2/tournament-20261206` on the rendering host;
+  same path over authenticated SMB on the controller.
+- Volume UUID: `C655A2F6-DC3D-41CE-B259-CD107B54BCA2`.
+- Dedicated model store and service are separate from the shared model migration.
+- Native adapters run under sf2claude and sf2chatgpt in separate tournament paths.
+  No original finals player, prompt, login profile or session history is reused.
+
+After downloads, run `scripts/tournament.py preflight`, then `run` using the
+repository Python environment. A worker lock prevents duplicate recording. A
+missing SSD mount fails closed. Completed game tapes and verified exports are
+retained on restart; an unfinished game requires explicit reviewed resume.
+Render temporary files also go on SSD. Existing internal files are not migrated
+or deleted by this setup. Model hashes are captured during preflight.
+
+## Stories and videos
+
+Each completed game is replayed frame by frame against its hashes. The story
+extractor captures round-ending health, observed health deficits, decision
+validity and latency, tied to exact replay frame numbers. Candidate stories need
+visual confirmation; model speech is evidence of intent, not proof of tactics.
+Look for close finishes, comebacks, rematch reversals, matchup differences and
+plans that visibly fail. Retain counterexamples and distinguish anecdotes from
+consistent findings across swapped games.
+
+Use the approved saved MK announcer and arena 35 effect. Keep narration sparse:
+open with a short hook, let the game music and effects carry the exchange, then
+explain the recorded payoff. Preserve audible stretches of un-ducked game audio
+between lines, following HKWML2qHLPM. End every new narrated cut with the required
+spoken line, "like and subscribe for more". Review speech, mix edges, tails,
+frame timing, continuous picture coverage and the encoded preview before upload.
+
+Audience-facing narration, captions, titles, descriptions and thumbnails must not
+mention Mac or mini. Infrastructure details remain in internal production notes.
+No winner narration is written before its result is recorded and replay-verified.

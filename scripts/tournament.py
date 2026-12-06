@@ -1,0 +1,255 @@
+"""SSD-backed local SF2 league, deterministic fixtures, isolated players and resumable exports."""
+import argparse,asyncio,fcntl,hashlib,itertools,json,os,shlex,shutil,subprocess,sys,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+WORK=ROOT/'renders/tournament-20261206'
+SSD=Path('/Volumes/SharedSSD/projects/sf2/tournament-20261206')
+UUID='C655A2F6-DC3D-41CE-B259-CD107B54BCA2'
+ROSTER=json.loads((ROOT/'tournament/roster.json').read_text())
+MODELS={m['id']:m for m in ROSTER['models']}
+ACCOUNTS=['sf2claude','sf2chatgpt']
+
+def run(args,**kw):return subprocess.run([str(x) for x in args],check=True,stdin=subprocess.DEVNULL,**kw)
+def remote(cmd,**kw):return run(['ssh','-o','BatchMode=yes','mini',cmd],**kw)
+def write(path,data):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    tmp=path.with_suffix(path.suffix+'.tmp');tmp.write_text(json.dumps(data,indent=2)+'\n');tmp.replace(path)
+def status(phase,**kw):
+    d=dict(phase=phase,time=time.time(),**kw);write(WORK/'STATUS.json',d);print(json.dumps(d),flush=True)
+def guard():
+    mount=subprocess.check_output(['mount'],text=True)
+    if '//richardblundell@192.168.1.113/SharedSSD on /Volumes/SharedSSD (smbfs,' not in mount:
+        raise RuntimeError('Authenticated SSD share is not mounted; no fallback allowed')
+    info=subprocess.check_output(['ssh','mini','diskutil info /Volumes/SharedSSD'],text=True)
+    if UUID not in info or 'Mounted:                   Yes' not in info:raise RuntimeError('SSD identity mismatch')
+    if not SSD.is_dir():raise RuntimeError('SSD tournament directory missing')
+def native(user,code,data=b''):
+    return subprocess.check_output(['sudo','-n','-u',user,'-H','/usr/bin/python3','-c',code],input=data,cwd='/Users/Shared')
+def player_dir(user,model):return f'/Users/{user}/tournaments/{ROSTER["id"]}/{model}/player'
+def fixtures(ids):
+    # Circle rounds give every entrant one pairing per round; each pair swaps seats immediately.
+    slots=list(ids);out=[]
+    assert len(slots)%2==0 and len(set(slots))==len(slots)
+    for r in range(len(slots)-1):
+        for pair in range(len(slots)//2):
+            a,b=slots[pair],slots[-pair-1]
+            for leg,(p1,p2) in enumerate([(a,b),(b,a)],1):
+                out.append(dict(id=f'league-r{r+1:02d}-p{pair+1}-l{leg}',p1=p1,p2=p2,stage='league'))
+        slots=[slots[0],slots[-1],*slots[1:-1]]
+    return out
+
+def prepare():
+    guard();WORK.mkdir(parents=True,exist_ok=True)
+    if (WORK/'FREEZE.json').exists():raise RuntimeError('Already prepared; frozen files must be preserved')
+    source=WORK/'source'
+    for folder in ['referee','replay','screen']:shutil.copytree(ROOT/folder,source/folder,ignore=shutil.ignore_patterns('__pycache__'))
+    source_hash={str(p.relative_to(source)):hashlib.sha256(p.read_bytes()).hexdigest() for p in source.rglob('*') if p.is_file()}
+    player_hash={}
+    for user in ACCOUNTS:
+        for ident,m in MODELS.items():
+            files={'player.py':(ROOT/'tournament/player.py').read_text(),'prompt.txt':(ROOT/'tournament/prompt.txt').read_text(),
+                   'settings.json':json.dumps({**m,'endpoint':ROSTER['endpoint']}),
+                   'run':f'#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec /Users/{user}/workspace/.venv/bin/python -B player.py\n'}
+            native(user,"""import json,pathlib,sys
+m=json.load(sys.stdin);p=pathlib.Path(m['folder']);p.mkdir(parents=True,exist_ok=True)
+for n,t in m['files'].items():
+ q=p/n
+ if q.exists():raise SystemExit('Refusing existing player '+str(q))
+ q.write_text(t);q.chmod(0o555 if n=='run' else 0o444)
+""",json.dumps(dict(folder=player_dir(user,ident),files=files)).encode())
+            player_hash[user+'/'+ident]={n:hashlib.sha256(v.encode()).hexdigest() for n,v in files.items()}
+    write(WORK/'fixtures.json',fixtures(list(MODELS)))
+    write(WORK/'FREEZE.json',dict(roster=ROSTER,source=source_hash,players=player_hash))
+    status('prepared; awaiting eight installed models and genuine preflights')
+
+def config(p1,p2,remote_host=False):
+    asset='/tmp/sf2-validation-20261205' if remote_host else '/Users/Shared/sf2-assets'
+    rom=asset+'/rom.zip' if remote_host else asset+'/Street Fighter II Turbo (V1.0) (E) [!].zip'
+    core=asset+'/cores/snes9x_libretro.dylib' if remote_host else asset+'/snes9x_libretro.dylib'
+    cfg=f'''[rom]
+path = {json.dumps(rom)}
+sha1 = "a05554ed1c93911c47312107d95a7fdddc123ff3"
+[core]
+path = {json.dumps(core)}
+sha1 = "47fae4d34f91098d202aefc4daa208e578ced86f"
+[rules]
+frames_per_decision = 12
+answer_timeout_s = 60
+down_after_failures = 10
+say_max_chars = 200
+[dirs]
+states = "states"
+start_states = {json.dumps(asset+'/states')}
+tapes = {json.dumps(str(SSD/'tapes'))}
+renders = {json.dumps(str(SSD/'output'))}
+shots = "/Users/Shared/sf2-shots"
+'''
+    for key,user,ident in zip(['claude','chatgpt'],ACCOUNTS,[p1,p2]):
+        m=MODELS[ident]
+        cfg+=f'''[players.{key}]
+ai = {json.dumps(m['label'])}
+model = {json.dumps(m['model'])}
+effort = "facts only"
+dir = {json.dumps(player_dir(user,ident))}
+run_as = {json.dumps(user)}
+'''
+    return cfg+'''[screen]
+host = "127.0.0.1"
+port = 8798
+[video]
+width = 1920
+height = 1080
+'''
+
+def profile(f):
+    dest=WORK/'profiles'/f['id']
+    if not dest.exists():
+        shutil.copytree(WORK/'source',dest)
+        (dest/'sf2.toml').write_text(config(f['p1'],f['p2']))
+    freeze=json.loads((WORK/'FREEZE.json').read_text())
+    if freeze['roster']!=ROSTER:raise RuntimeError('Roster differs from frozen tournament')
+    for user,ident in zip(ACCOUNTS,[f['p1'],f['p2']]):
+        expected_hashes=freeze['players'][user+'/'+ident]
+        code='import pathlib,json,hashlib; p=pathlib.Path('+repr(player_dir(user,ident))+'); print(json.dumps({n:hashlib.sha256((p/n).read_bytes()).hexdigest() for n in '+repr(list(expected_hashes))+'}))'
+        actual=json.loads(native(user,code))
+        if actual!=expected_hashes:raise RuntimeError('Native player changed '+user+'/'+ident)
+    expected=config(f['p1'],f['p2'])
+    if (dest/'sf2.toml').read_text()!=expected:raise RuntimeError('Fixture config changed')
+    freeze=json.loads((WORK/'FREEZE.json').read_text())
+    for n,h in freeze['source'].items():
+        if hashlib.sha256((dest/n).read_bytes()).hexdigest()!=h:raise RuntimeError('Referee source changed '+n)
+    return dest
+
+async def preflight():
+    from referee.config import load_config
+    from referee.emulator import Emulator
+    from referee.facts import read_facts,accepts_input
+    from referee.menus import start_state_path
+    from referee import protocol
+    from referee.player import PlayerProcess,player_command,run_as_cleanup
+    import urllib.request
+    with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags') as r:tags=json.load(r)['models']
+    installed={m['name']:m for m in tags}
+    missing=[m['model'] for m in MODELS.values() if m['model'] not in installed]
+    if missing:raise RuntimeError('Missing models: '+', '.join(missing))
+    results=[]
+    ids=list(MODELS)
+    for a,b in zip(ids[::2],ids[1::2]):
+        f=dict(id='preflight-'+a+'-'+b,p1=a,p2=b);cfg=load_config(profile(f)/'sf2.toml')
+        emu=Emulator(cfg)
+        try:
+            emu.load_state(start_state_path(cfg,'ryu','ken').read_bytes());facts=read_facts(emu.ram())
+            while not accepts_input(facts.phase):emu.step([],[]);facts=read_facts(emu.ram())
+            shot=Path('/Users/Shared/sf2-shots/tournament-preflight.png');shot.write_bytes(emu.frame_png())
+        finally:emu.close()
+        players=[]
+        try:
+            for key,side,char in [('claude','P1','ryu'),('chatgpt','P2','ken')]:
+                info=cfg.players[key];cmd,cwd=player_command(str(info.dir),cfg)
+                p=PlayerProcess(info.ai,side,cmd,cwd,WORK/(info.ai.replace(' ','-')+'-preflight.log'),cleanup=run_as_cleanup(info.run_as))
+                await p.start(protocol.hello(info.ai,side,char,cfg));players.append((p,side,char,info))
+            answers=await asyncio.gather(*(p.ask(protocol.decide(1,'preflight',1,1,1,side,char,shot,facts),60) for p,side,char,info in players))
+            for (p,side,char,info),answer in zip(players,answers):
+                result=dict(model=info.model,status=answer.status,seconds=answer.seconds,error=answer.error,digest=installed[info.model]['digest'])
+                results.append(result);print(json.dumps(result),flush=True)
+                if answer.status!='ok':raise RuntimeError('Model preflight failed '+info.model)
+        finally:
+            for p,*_ in players:await p.stop()
+    write(WORK/'preflight.json',results)
+
+def export(f,tape):
+    # Share already contains the tape: copy only frozen source into a separate remote profile.
+    target=SSD/'profiles'/f['id'];remote('mkdir -p '+shlex.quote(str(target)))
+    run(['rsync','-a',str(profile(f))+'/', 'mini:'+str(target)+'/'])
+    local=WORK/'remote.toml';local.write_text(config(f['p1'],f['p2'],True))
+    run(['scp',local,'mini:'+str(target/'sf2.toml')])
+    story=WORK/'remote-stories.py'
+    story.write_text((ROOT/'scripts/tournament_stories.py').read_text().replace('Path(__file__).resolve().parents[1]','Path(__file__).resolve().parent'))
+    run(['scp',story,'mini:'+str(target/'tournament_stories.py')])
+    py='/Users/richardblundell/sf2-sol-astra-20261206/.venv/bin/python'
+    base='cd '+shlex.quote(str(target))+' && PATH=/opt/homebrew/bin:/usr/bin:/bin TMPDIR='+shlex.quote(str(SSD/'tmp'))+' '+py
+    log=WORK/'logs'/(f['id']+'-export.log')
+    remote('mkdir -p '+shlex.quote(str(SSD/'stories')))
+    with log.open('ab') as out:
+        remote(base+' tournament_stories.py '+shlex.quote(str(tape))+' --config sf2.toml --out '+shlex.quote(str(SSD/'stories'/(f['id']+'.json'))),stdout=out,stderr=subprocess.STDOUT)
+        remote(base+' -m replay render '+shlex.quote(str(tape))+' --out '+shlex.quote(str(SSD/'output'/ (f['id']+'.mp4'))),stdout=out,stderr=subprocess.STDOUT)
+    write(WORK/'exports'/(f['id']+'.json'),dict(fixture=f,tape=str(tape),video=str(SSD/'output'/(f['id']+'.mp4')),verified=True))
+
+def standings():
+    table={k:dict(id=k,wins=0,losses=0,draws=0,round_diff=0,games=0) for k in MODELS}
+    for f in json.loads((WORK/'fixtures.json').read_text()):
+        result=SSD/'tapes'/f['id']/'practice-1/result.json'
+        if not result.exists():continue
+        r=json.loads(result.read_text())
+        if r['status']!='complete':continue
+        for side,key,other in [('P1',f['p1'],'P2'),('P2',f['p2'],'P1')]:
+            row=table[key];row['games']+=1;row['wins']+=r['winner']==side
+            row['losses']+=r['winner']==other;row['draws']+=r['winner'] is None
+            row['round_diff']+=r['rounds'].count(side)-r['rounds'].count(other)
+    ranked=sorted(table.values(),key=lambda x:(-(x['wins']+.5*x['draws']),-x['round_diff'],x['id']))
+    write(WORK/'standings.json',ranked);return ranked
+
+def play(f):
+    guard();dest=profile(f);match=SSD/'tapes'/f['id'];result=match/'practice-1/result.json'
+    if result.exists() and json.loads(result.read_text())['status']=='complete':pass
+    elif (match/'match.json').exists():raise RuntimeError('Paused game requires explicit reviewed resume: '+str(match))
+    else:
+        status('recording',fixture=f)
+        with (WORK/'logs'/(f['id']+'.log')).open('ab') as log:
+            p=subprocess.Popen([str(ROOT/'.venv/bin/python'),'-u','-m','referee','practice',
+                '--p1',player_dir(ACCOUNTS[0],f['p1']),'--p2',player_dir(ACCOUNTS[1],f['p2']),
+                '--games','1','--out',str(match),'--screen','--port','8798'],cwd=dest,
+                stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT)
+            write(WORK/'current-process.json',dict(pid=p.pid,fixture=f))
+            if p.wait():raise RuntimeError('Referee stopped; tape preserved '+f['id'])
+    if not (WORK/'exports'/(f['id']+'.json')).exists():
+        status('verifying and rendering',fixture=f);export(f,match/'practice-1')
+    standings()
+    return json.loads(result.read_text())
+
+def worker():
+    guard();(WORK/'logs').mkdir(exist_ok=True);(WORK/'exports').mkdir(exist_ok=True)
+    lock=(WORK/'worker.lock').open('w');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    write(WORK/'worker-process.json',dict(pid=os.getpid()))
+    subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(os.getpid())],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    remote('mkdir -p '+shlex.quote(str(SSD/'tmp'))+' '+shlex.quote(str(SSD/'output')))
+    checks=json.loads((WORK/'preflight.json').read_text()) if (WORK/'preflight.json').exists() else []
+    if {c['model'] for c in checks if c['status']=='ok'}!={m['model'] for m in MODELS.values()}:asyncio.run(preflight())
+    import urllib.request
+    with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags') as response:installed={m['name']:m['digest'] for m in json.load(response)['models']}
+    checks=json.loads((WORK/'preflight.json').read_text())
+    if any(installed.get(c['model'])!=c['digest'] for c in checks):raise RuntimeError('Installed model digest changed since preflight')
+    expected_fixtures=fixtures(list(MODELS))
+    if json.loads((WORK/'fixtures.json').read_text())!=expected_fixtures:raise RuntimeError('Fixture schedule changed')
+    for f in expected_fixtures:play(f)
+    top=standings()[:4];winners=[]
+    for stage,a,b in [('semi1',top[0]['id'],top[3]['id']),('semi2',top[1]['id'],top[2]['id'])]:
+        winners.append(series(stage,a,b))
+    champion=series('final',*winners)
+    write(WORK/'champion.json',dict(champion=champion,qualification='this facts-only tournament and declared rules'))
+    status('tournament complete; verified videos ready for story editing',champion=champion)
+
+def series(stage,a,b):
+    # First two games swap seats; the third seat draw is deterministic and declared before play.
+    wins={a:0,b:0}
+    coin=int(hashlib.sha256((ROSTER['id']+stage).encode()).hexdigest(),16)%2
+    for n in range(1,6):
+        pair=(a,b) if n%2 else (b,a)
+        if n>=3 and coin:pair=pair[::-1]
+        f=dict(id=f'{stage}-g{n}',p1=pair[0],p2=pair[1],stage=stage)
+        write(WORK/'playoffs'/(f['id']+'.json'),f)
+        r=play(f)
+        if r['winner']:wins[f['p1'] if r['winner']=='P1' else f['p2']]+=1
+        if max(wins.values())>=2:return max(wins,key=wins.get)
+    raise RuntimeError('Playoff unresolved after five games; no invented winner')
+
+if __name__=='__main__':
+    ap=argparse.ArgumentParser();ap.add_argument('action',choices=['prepare','preflight','run','standings']);a=ap.parse_args()
+    try:
+        if a.action=='prepare':prepare()
+        elif a.action=='preflight':asyncio.run(preflight())
+        elif a.action=='standings':print(json.dumps(standings(),indent=2))
+        else:worker()
+    except Exception as e:
+        status('stopped; recordings preserved',error=str(e));raise

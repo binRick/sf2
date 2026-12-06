@@ -36,3 +36,13 @@ Use fresh read-only auditor sessions on the same pinned commit. Run player build
 as their respective `sf2claude` and `sf2chatgpt` accounts, after the manual administrator/login setup succeeds.
 Do not launch either builder as the operator while waiting for account setup. Never reuse or modify MK accounts
 or expose one player's source, prompts, training sentences or session history to the other builder.
+
+## Multi-model tournament production
+
+The active local-model league is documented in `docs/TOURNAMENT.md`. Preserve its
+frozen protocols and the original paused finals. Minimize Codex usage: local
+inference and reusable scheduling, replay and story-extraction scripts do the
+bulk work. Keep audible stretches of in-game music/effects between sparse MK
+narration lines, following the nine-health Short HKWML2qHLPM. Do not mention the
+computer hardware names Mac or mini in audience-facing narration, captions,
+titles, descriptions or thumbnails. Infrastructure belongs in internal notes.
