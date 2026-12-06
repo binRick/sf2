@@ -118,3 +118,20 @@ Richard authorized upload and delegated thumbnail selection. It is uploaded as
 [ChatGPT wins with zero health](https://youtu.be/qbnu93CRGXI), with thumbnail A,
 Games playlist, and no issues in YouTube's initial checks. Its verified schedule
 is recorded under `renders/production/zero-health/publication.json`.
+
+The completed exhibition is one game each: Sol/Ken won the swapped game 2–1.
+Both models finished with 583 valid decisions; mini verified all 5,929 frames
+of game two. The original paused finals and player freezes remain unchanged.
+The final 220.149-second narrated video retains every gameplay frame and ends
+with results beside the bright final game image. Its 11,009 frames passed packet
+and display timestamp checks on the 1/60000 PAL clock, strict decoding, audio
+checks and visual inspection. The Astra Short is 29.56 seconds and passed the
+same relevant media checks. Both narrated previews were opened before upload.
+
+The final video and Astra Short are ready under
+`renders/exhibitions/sol-astra-20261206/`; `FINAL-READY.json` records hashes and QA.
+Thumbnail choices are A (GPT vs GPT) for the full video and D (Three vs Fifteen)
+for the Astra Short. Neither is uploaded yet: two Safari helper attempts failed
+before file transfer or creation of a YouTube link. The upload workflow requires
+stopping after the failed retry. A task-local stable-window-ID helper is prepared
+for a fresh user-authorized attempt; shared skill helpers were not modified.
