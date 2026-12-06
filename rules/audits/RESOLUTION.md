@@ -74,3 +74,23 @@ Corrections staged for the next review:
 Known nonblocking display limitation: the live fight-time clock currently restarts after a resume, while the
 replayed video retains cumulative game time. Input tapes, scoring and playback rate are unaffected. This is
 recorded for a later broadcast-only correction rather than changing game metadata during the timing audit.
+
+## Fourth review
+
+Both reviewers withheld sign-off on `c95e962`. The complete Python suite on that commit passed all 370 tests
+on mini, while the independent reviewers reproduced additional transport-boundary cases.
+
+Corrections staged for the next review:
+
+- Real EOF is stamped and published atomically in the reader inbox immediately on the empty read, before
+  closing the descriptor. A real-pipe regression deliberately holds descriptor cleanup while the other
+  seat replies; the earlier EOF still voids the decision, with either seat disconnected.
+- Settlement waits for the actual first eligible reply instead of guessing that its coroutine will finish
+  within five event-loop turns. Timeout catch-up stops once that first reply is ready, without waiting for
+  an irrelevant duplicate line that arrived later. A mirrored real-process regression holds duplicate-line
+  classification across the deadline while both timely first replies remain valid.
+- A voided decision rescans physical disconnects and explicit down signals while gathering diagnostic reasons,
+  so a second down during that grace period is included in the pause, in both seat orderings.
+- The final pause snapshot records a monotonic observed_at boundary and drains all observations through it
+  before writing the down-player list. Later cleanup shutdowns are not new pause causes. Process status checked
+  by sync is recorded as an observation immediately. The snapshot boundary is documented in the shared rules.

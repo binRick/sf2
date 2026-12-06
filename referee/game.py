@@ -358,13 +358,26 @@ class _Game:
                     if not void:
                         return answers, {}  # every down came after the close: the decision stands
                     reasons = {}
-                    for s in SIDES:
-                        if s in downs:
+                    while True:
+                        for p in self.players.values():
+                            p.sync()
+                        answers.update({s: t.result() for s, t in tasks.items() if t.done() and not t.cancelled()})
+                        downs = self._down_times(answers)
+                        new = [s for s in SIDES if s in downs and s not in reasons]
+                        if not new:
+                            # Diagnostics can take a moment. Include other EOFs or
+                            # explicit down signals received before this pause.
+                            for s in reasons:
+                                a = answers.get(s)
+                                why = a.error if a is not None and a.status == "down" and a.received is not None \
+                                    else self.players[s].down_description()
+                                reasons[s] = f"{s} down: {why}"
+                            return answers, reasons
+                        for s in new:
                             a = answers.get(s)
                             why = a.error if a is not None and a.status == "down" and a.received is not None \
                                 else await self.players[s].down_reason()
                             reasons[s] = f"{s} down: {why}"
-                    return answers, reasons
                 if len(answers) == len(SIDES):
                     return answers, {}
                 await asyncio.wait([t for t in (*tasks.values(), *watch) if not t.done()],
@@ -411,10 +424,8 @@ class _Game:
             else:
                 await p.caught_up(cutoff)
                 p.sync()
-                for _ in range(5):  # a reply already handed over resolves within a few loop turns
-                    if task.done():
-                        break
-                    await asyncio.sleep(0)
+                if p.reply_received_by(cutoff):
+                    await asyncio.shield(task)
         if task.done() and not task.cancelled():
             return task.result()
         return None
@@ -467,7 +478,7 @@ class _Game:
                 p.sync()
             gone = [s for s, p in self.players.items() if not p.alive and s not in reasons]
             if not gone:
-                return reasons
+                return {s: f"{s} down: {self.players[s].down_description()}" for s in reasons}
             why = await asyncio.gather(*(self.players[s].down_reason() for s in gone))
             reasons.update({s: f"{s} down: {reason}" for s, reason in zip(gone, why)})
             # The diagnostic grace can reveal the other disconnect. Rescan before
@@ -486,7 +497,18 @@ class _Game:
         return self._pause(reason, ",".join(s for s in SIDES if s in down), **detail)
 
     def _pause(self, reason: str, player: str | None, **detail) -> GameResult:
-        self.tape.append({"type": "pause", "reason": reason, "player": player, **detail})
+        # This is the pause boundary, before stopping either player. Reader EOFs
+        # stamped through it are published atomically and must reset their seat;
+        # later shutdowns belong to cleanup, not to this pause's failure history.
+        observed_at = time.monotonic()
+        down = set(player.split(",")) if player else set()
+        for side, process in self.players.items():
+            process.sync()
+            if process.down_at is not None and process.down_at <= observed_at and side not in down:
+                down.add(side)
+                reason += f"; {side} down: {process.down_description()}"
+        player = ",".join(s for s in SIDES if s in down) or None
+        self.tape.append({"type": "pause", "reason": reason, "player": player, "observed_at": observed_at, **detail})
         return GameResult(self.spec.game_id, "paused", None, list(self.rounds.won), self.d, reason, player)
 
     async def _finish(self) -> GameResult:

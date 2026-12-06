@@ -315,7 +315,9 @@ async def test_stuck_game_pauses(emu, cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(game_mod, "MAX_GAME_FRAMES", 400)
     r = await run_game(emu, spec("dummy:idle", "dummy:idle", cfg), cfg, tmp_path)
     assert r.status == "paused" and r.paused_reason == "stuck" and r.paused_player is None
-    assert records(tmp_path)[-1] == {"type": "pause", "reason": "stuck", "player": None}
+    pause = records(tmp_path)[-1]
+    assert {k:v for k,v in pause.items() if k != "observed_at"} == {"type": "pause", "reason": "stuck", "player": None}
+    assert pause["observed_at"] > 0
     ran = sum(len(x["frame_hashes"]) for x in TapeReader(tmp_path).effective_records() if "frame_hashes" in x)
     assert ran == 400  # exactly the cap: a block or skip that reaches it stops on that frame
 

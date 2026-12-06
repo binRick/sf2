@@ -302,3 +302,145 @@ async def test_earlier_queued_eof_wins_over_a_later_exit_callback(cfg,tmp_path,l
     assert set(down)=={lost}
     assert who.down_at==earlier+0.001 and who.down_cause=='stdout_closed'
     assert 'stdout_closed' in down[lost]
+
+
+@pytest.mark.parametrize('lost', ['P1','P2'])
+async def test_a_timely_first_reply_is_not_blocked_by_a_slow_duplicate(cfg,tmp_path,monkeypatch,lost):
+    """The first reply closes a decision even if an irrelevant later line is still classifying at timeout."""
+    import dataclasses,threading
+    from referee import player as player_mod
+    other='P2' if lost=='P1' else 'P1'
+    captured,release=threading.Event(),threading.Event()
+    classify=player_mod._classify
+    def delayed(raw, *, overlong):
+        if threading.current_thread().name==other+'-out' and b'Duplicate.' in raw:
+            captured.set()
+            release.wait(3)
+        return classify(raw,overlong=overlong)
+    monkeypatch.setattr(player_mod,'_classify',delayed)
+    duplicate=[sys.executable,'-c',(
+        'import json,sys,time\n'
+        'for line in sys.stdin:\n'
+        '    m=json.loads(line)\n'
+        '    if m.get("type")=="bye": break\n'
+        '    if m.get("type")!="decide": continue\n'
+        '    time.sleep(0.1)\n'
+        '    print(json.dumps({"decision":m["decision"],"frames":[[]]*12,"say":"Ready."}),flush=True)\n'
+        '    time.sleep(0.2)\n'
+        '    print(json.dumps({"decision":m["decision"],"frames":[[]]*12,"say":"Duplicate."}),flush=True)\n'
+    )]
+    exits=player(before=0.1,after=0.15)
+    fast=dataclasses.replace(cfg,answer_timeout_s=0.5)
+    g=await game(fast,tmp_path,exits if lost=='P1' else duplicate, exits if lost=='P2' else duplicate)
+    try:
+        task=asyncio.create_task(g._ask_both(messages()))
+        await asyncio.sleep(0.02)
+        time.sleep(0.65)
+        assert captured.is_set()
+        answers,down=await asyncio.wait_for(asyncio.shield(task),0.5)
+        assert down=={} and all(a.status=='ok' for a in answers.values())
+        assert max(a.received for a in answers.values()) < g.players[lost].down_at
+        assert not release.is_set()
+    finally:
+        release.set()
+        await stop(g)
+
+
+@pytest.mark.parametrize('lost', ['P1','P2'])
+@pytest.mark.parametrize('other_kind', ['eof','signal'])
+async def test_void_pause_includes_a_second_down_during_diagnostic_grace(cfg,tmp_path,lost,other_kind):
+    first=player(before=0.03,reply="(__import__('os').close(1), __import__('time').sleep(30))")
+    if other_kind=='eof':
+        second=player(before=0.12,reply="(__import__('os').close(1), __import__('time').sleep(30))")
+    else:
+        second=player(before=0.12,reply="json.dumps({'decision':n,'error':'usage_limit'})")
+    g=await game(cfg,tmp_path,first if lost=='P1' else second,first if lost=='P2' else second)
+    try:
+        answers,down=await g._ask_both(messages())
+        assert set(down)=={'P1','P2'}
+        other='P2' if lost=='P1' else 'P1'
+        if other_kind=='signal':
+            assert answers[other].error=='usage_limit' and g.players[other].alive
+        assert 'stdout_closed' in down[lost]
+    finally:
+        await stop(g)
+
+
+@pytest.mark.parametrize('lost', ['P1','P2'])
+async def test_eof_is_published_before_descriptor_cleanup(cfg,tmp_path,monkeypatch,lost):
+    """Holding os.close after the empty read cannot move EOF after the opponent's later reply."""
+    import os,threading
+    from types import SimpleNamespace
+    from referee import player as player_mod
+    g=game_mod._Game(None,GameSpec('t',1,1,Seat('a','dummy:idle','ryu'),Seat('b','dummy:idle','ken'),Path('x'),'T',(0,0)),cfg,tmp_path,None)
+    loop=asyncio.get_running_loop()
+    fds,readers={},[]
+    entered,release=threading.Event(),threading.Event()
+    close=os.close
+    def delayed_close(fd):
+        if threading.current_thread().name==lost+'-reader':
+            entered.set()
+            release.wait(2)
+        close(fd)
+    monkeypatch.setattr(player_mod.os,'close',delayed_close)
+    async def write(message):pass
+    for side in ('P1','P2'):
+        p=PlayerProcess(side,side,[],tmp_path,tmp_path/f'{side}.log')
+        p._loop=loop;p._proc=SimpleNamespace(returncode=None);p._write=write
+        g.players[side]=p
+        r,w=os.pipe();fds[side]=w
+        thread=threading.Thread(target=p._read_stdout,args=(r,),name=side+'-reader')
+        thread.start();readers.append(thread)
+    def send(side):
+        os.write(fds[side],(json.dumps({'decision':1,'frames':[[]]*12,'say':'Ready.'})+'\n').encode())
+    def queued(side,kind):
+        limit=time.monotonic()+1
+        while time.monotonic()<limit:
+            with g.players[side]._inbox_lock:
+                if any(item[0]==kind for item in g.players[side]._inbox):return
+            time.sleep(0.001)
+        raise AssertionError('reader did not queue '+kind)
+    try:
+        task=asyncio.create_task(g._ask_both(messages()))
+        while any(p.deadline is None for p in g.players.values()):await asyncio.sleep(0)
+        send(lost);queued(lost,'line')
+        os.close(fds.pop(lost))
+        assert entered.wait(1)
+        other='P2' if lost=='P1' else 'P1'
+        time.sleep(0.01)
+        send(other);queued(other,'line')
+        release.set()
+        answers,down=await task
+        assert set(down)=={lost}
+        assert g.players[lost].down_at < answers[other].received
+    finally:
+        release.set()
+        for fd in fds.values():close(fd)
+        for thread in readers:thread.join(1)
+
+
+@pytest.mark.parametrize('early', ['P1','P2'])
+def test_pause_snapshot_includes_queued_eof_but_excludes_later_cleanup(cfg,tmp_path,early):
+    from types import SimpleNamespace
+    from referee.tape import TapeWriter,TapeReader
+    spec=GameSpec('t',1,1,Seat('a','dummy:idle','ryu'),Seat('b','dummy:idle','ken'),Path('x'),'T',(0,0))
+    g=game_mod._Game(None,spec,cfg,tmp_path,None)
+    g.tape=TapeWriter(tmp_path,{})
+    late='P2' if early=='P1' else 'P1'
+    for side in ('P1','P2'):
+        p=PlayerProcess(side,side,[],tmp_path,tmp_path/f'{side}.log')
+        p._proc=SimpleNamespace(returncode=None)
+        g.players[side]=p
+    g.players[early]._inbox.append(('eof',time.monotonic()))
+    first=g.players['P1']
+    sync=first.sync
+    def after_boundary():
+        sync()
+        time.sleep(0.002)
+        g.players[late]._inbox.append(('eof',time.monotonic()))
+    first.sync=after_boundary
+    result=g._pause('stuck',None)
+    assert result.paused_player==early
+    pause=TapeReader(tmp_path)._raw_records()[-1]
+    assert g.players[early].down_at <= pause['observed_at']
+    assert g.players[late].down_at is None or g.players[late].down_at > pause['observed_at']

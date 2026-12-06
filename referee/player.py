@@ -374,10 +374,19 @@ class PlayerProcess:
     def sync(self) -> None:
         """Take in now whatever the reader thread has already handed over (lines, the end of stdout)."""
         self._drain()
+        if self._proc is not None and self._proc.returncode is not None and self.down_at is None:
+            self._down(f"exit:{self._proc.returncode}", resolve=False)
 
     async def caught_up(self, until: float) -> None:
-        """Wait until the reader thread has handed over everything it received up to the monotonic time until."""
-        await self._reader_caught_up(until)
+        """Settle the first answering line received through until, without waiting for irrelevant later lines."""
+        await self._reader_caught_up(until, self._pending)
+
+    def reply_received_by(self, until: float) -> bool:
+        pending = self._pending
+        if pending is None or not pending.done() or pending.cancelled():
+            return False
+        got = pending.result()
+        return got is not _EXITED and got[3] <= until
 
     def _mark_down(self, at: float, cause: str | None = None) -> None:
         if self.down_at is None or at < self.down_at:
@@ -393,6 +402,10 @@ class PlayerProcess:
                 await asyncio.wait_for(self._exited(), REASON_SETTLE_S)
             except TimeoutError:
                 pass
+        return self.down_description()
+
+    def down_description(self) -> str:
+        """Current diagnostics, retaining the cause of the earliest observed disconnect."""
         reason = self.exit_reason or "exit"
         if self.down_cause and self.down_cause != reason:
             reason += f" (first observed: {self.down_cause})"
@@ -461,7 +474,7 @@ class PlayerProcess:
                 await self._write(message)
                 got = await asyncio.shield(pending)
         except TimeoutError:
-            await self._reader_caught_up(deadline)
+            await self._reader_caught_up(deadline, pending)
             self._drain()  # lines the reader thread has already received count by their receipt time
             if pending.done() and not pending.cancelled():
                 got = pending.result()
@@ -490,13 +503,17 @@ class PlayerProcess:
             return self._answer("late", None, None, None, timeout_s, dispatched, None)
         return self._judge(text, parsed, problem, decision, dispatched, received)
 
-    async def _reader_caught_up(self, deadline: float) -> None:
+    async def _reader_caught_up(self, deadline: float, pending: asyncio.Future | None = None) -> None:
         """At the deadline: wait until the reader thread has handed over every line it received by the deadline (it
         stamps a chunk on receipt and parses it after), so an answer whose LF came in time is never judged late."""
         # Classification is finite work on a bounded input chunk. A wall-clock
         # cutoff here would turn an already-received reply into a late/down answer
         # merely because the reader was descheduled or slow to parse it.
         while True:
+            if pending is not None:
+                self._drain()
+                if pending.done():
+                    return
             with self._inbox_lock:
                 since = self._reading_since
             if since is None or since > deadline:
@@ -617,12 +634,15 @@ class PlayerProcess:
 
     def _read_stdout(self, fd: int) -> None:
         buf, head = bytearray(), None  # head: the kept start of a line over MAX_LINE_BYTES, until its LF
+        eof_posted = False
         try:
             while not self._closing.is_set():
                 if not select.select([fd], [], [], SELECT_S)[0]:
                     continue
                 chunk = os.read(fd, READ_CHUNK)
                 if not chunk:
+                    self._post(("eof", None))
+                    eof_posted = True
                     break
                 with self._inbox_lock:  # one step with the stamp: ask() then knows a line received in time is coming
                     now = self._reading_since = time.monotonic()
@@ -650,8 +670,12 @@ class PlayerProcess:
         finally:
             with self._inbox_lock:
                 self._reading_since = None
-            os.close(fd)
-            self._post(("eof", time.monotonic()))
+            if not eof_posted:
+                self._post(("eof", None))
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
     def _read_stderr(self, fd: int) -> None:
         try:
@@ -688,6 +712,9 @@ class PlayerProcess:
 
     def _post(self, item: tuple) -> None:
         with self._inbox_lock:
+            if item[0] == "eof" and item[1] is None:
+                # Stamp and publish the observation atomically, before fd cleanup.
+                item = ("eof", time.monotonic())
             self._inbox.append(item)
             if self._wake_pending:
                 return
