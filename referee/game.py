@@ -369,8 +369,12 @@ class _Game:
                                     answers[side] = answer
                         for p in self.players.values():
                             p.sync()
-                        answers.update({s: t.result() for s, t in tasks.items() if t.done() and not t.cancelled()})
-                        downs = self._down_times(answers)
+                        answers.update({s: t.result() for s, t in tasks.items()
+                                        if t.done() and not t.cancelled()
+                                        and (t.result().received is None or t.result().received <= pause_cutoff)})
+                        answers = {s: a for s, a in answers.items()
+                                   if a.received is None or a.received <= pause_cutoff}
+                        downs = {s: at for s, at in self._down_times(answers).items() if at <= pause_cutoff}
                         new = [s for s in SIDES if s in downs and s not in reasons]
                         if not new:
                             # Diagnostics can take a moment. Include other EOFs or
@@ -380,6 +384,7 @@ class _Game:
                                 why = a.error if a is not None and a.status == "down" and a.received is not None \
                                     else self.players[s].down_description()
                                 reasons[s] = f"{s} down: {why}"
+                            self._pending_pause_boundary = pause_cutoff
                             return answers, reasons
                         for s in new:
                             a = answers.get(s)
@@ -508,7 +513,10 @@ class _Game:
         # This is the pause boundary, before stopping either player. Reader EOFs
         # stamped through it are published atomically and must reset their seat;
         # later shutdowns belong to cleanup, not to this pause's failure history.
-        observed_at = time.monotonic()
+        observed_at = getattr(self, "_pending_pause_boundary", None)
+        self._pending_pause_boundary = None
+        if observed_at is None:
+            observed_at = time.monotonic()
         down = set(player.split(",")) if player else set()
         for side, process in self.players.items():
             process.sync()

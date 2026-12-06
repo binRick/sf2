@@ -474,3 +474,20 @@ async def test_explicit_down_classification_across_diagnostic_grace(cfg,tmp_path
     finally:
         release.set()
         await stop(g)
+
+@pytest.mark.parametrize('side',['P1','P2'])
+def test_pause_preserves_settlement_boundary_for_later_eof(cfg,tmp_path,side):
+    from types import SimpleNamespace
+    from referee.tape import TapeWriter,TapeReader
+    spec=GameSpec('t',1,1,Seat('a','dummy:idle','ryu'),Seat('b','dummy:idle','ken'),Path('x'),'T',(0,0))
+    g=game_mod._Game(None,spec,cfg,tmp_path,None)
+    g.tape=TapeWriter(tmp_path,{})
+    boundary=time.monotonic()
+    g._pending_pause_boundary=boundary
+    p=PlayerProcess(side,side,[],tmp_path,tmp_path/f'{side}.log')
+    p._proc=SimpleNamespace(returncode=None)
+    g.players[side]=p
+    p._inbox.append(('eof',boundary+.001))
+    result=g._pause('stuck',None)
+    assert result.paused_player is None
+    assert TapeReader(tmp_path)._raw_records()[-1]['observed_at']==boundary

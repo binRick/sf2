@@ -97,3 +97,5 @@ Corrections staged for the next review:
 
 
 Round five: Claude approved with low-severity caveats; ChatGPT withheld approval for explicit down signals lost during pause settlement and missing resume boundary on frame-cap pauses. Follow-up settles eligible first answers before cancelling asks and always records the resume decision when a pause names a down seat. Verification pending.
+
+Round six: Claude signed off; ChatGPT withheld approval for different settlement and recorded pause cutoffs. Follow-up carries the final cutoff into the pause record and filters completed answers and physical downs by that same boundary. Full suite on the prior source: 380 passed on mini; two later classification regressions passed separately.

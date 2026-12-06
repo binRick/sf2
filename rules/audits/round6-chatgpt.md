@@ -1,0 +1,41 @@
+**Source sign-off withheld for `8a8122655cda6cc30ea19c2d9fa737b69845f076`.** I found one medium-severity blocker. An explicit down signal can still produce two different failure streaks on resume, depending on when the referee schedules the answer task. I reproduced it with either seat signaling. The frame-cap fix and the earlier decision-close fixes passed my independent checks.
+
+### Blocking finding
+
+**Medium — A void pause uses two different cutoffs for a down signal.** `_ask_both()` chooses a cutoff while both asks still exist. It then accepts any answer task that has finished, including one whose line arrived *after* that cutoff, and cancels the rest. `_pause()` subsequently records a later `observed_at` and checks physical disconnects. By then it cannot recover a canceled explicit `auth` answer. The rules say receipt and observation times determine the outcome. [Settlement and task collection](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/referee/game.py#L364) · [Cancellation](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/referee/game.py#L393) · [Recorded boundary](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/referee/game.py#L507) · [Timing rule](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/rules/RULES.md#L254)
+
+**Reproduction.** I seeded four retained failures per seat. On decision five, one seat answered and closed stdout. During its diagnostic grace, the opponent sent a stale decision-four line followed by `{"decision":5,"error":"auth"}`. I held classification of the stale line until the final settlement pass, then released the reader either immediately or on the next event-loop callback. In all four runs, the `auth` line was the first eligible reply. Its receipt fell **after the settlement cutoff, before the recorded pause boundary, and within the 20-second deadline**.
+
+| First seat to close stdout | Reader released immediately | Reader released on next callback |
+|---|---|---|
+| P1 | Pause named P1. Resume restored **P1=0, P2=4**. | Pause named both. Resume restored **0–0**. |
+| P2 | Pause named P2. Resume restored **P1=4, P2=0**. | Pause named both. Resume restored **0–0**. |
+
+**Smallest fix.** Choose one final `observed_at` while the asks still exist and carry it into the pause record. Settle each seat’s first eligible line through the earlier of that boundary and its answer deadline. Apply the receipt-time filter to already-finished tasks too. Then cancel outstanding asks. Extend the mirrored regression through tape reconstruction with a stale line ahead of the explicit signal. The current regression covers a signal already timestamped before settlement begins. [Current regression](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/tests/test_decision_close.py#L449)
+
+### Prior blockers rechecked
+
+| Case | Result on this commit |
+|---|---|
+| EOF before descriptor cleanup and earliest observation | **Passed in both seats.** Holding descriptor cleanup did not hide EOF. Processing a later exit callback ahead of an earlier queued EOF preserved the EOF’s timestamp and cause. `referee/player.py:391`, `:642`, `:713`. |
+| Timely first replies and long-reader settlement | **Passed in both seats.** Both first replies stood when classification crossed the published 20-second deadline. A separate 5.2-second reader hold across an observed exit also preserved both replies. Settlement waits for the known answer without counting event-loop turns. `referee/game.py:423`, `referee/player.py:476`, `:506`, `:755`. |
+| Second down during diagnostic grace | **Passed in both seats** for a second physical EOF and for an explicit signal timestamped during grace whose classification finished later. Both seats resumed at zero. The blocker above isolates the remaining interval between the two cutoffs. |
+| Post-deadline EOF, tenth failure and retained frames | **Passed in both seats.** EOF before frame execution or on frame six preserved all 12 frames, recorded the missed answer as `late`, named both down seats and restored both streaks to zero. `referee/game.py:314`, `:324`, `:479`. |
+| Frame-cap pause and resume | **Passed in both seats.** A stuck pause that picked up one queued EOF recorded `at_decision=4`. Resume reset exactly that seat and retained the opponent’s four failures. `referee/game.py:209`, `:519`. |
+| Screenshot isolation, account binding and workspace seeds | **Closed on static review.** Finals reject overlapping tape and screenshot roots, check effective screenshot directory permissions, and bind each entrant to its designated SF2 account before cleanup. Both tracked seed placeholders are present, and workspace creation handles absent seed directories. `referee/match.py:69`, `:89`, `:117`, `referee/player.py:98`, `referee/workspaces.py:83`. |
+
+### SF2 fairness and verification scope
+
+I verified the six attack bits in LP/MP/HP/LK/MK/HK order as **1, 9, 10, 0, 8, 11**. With synthetic live WRAM, raw health zero remained `fighting` and `255` produced `round_over` in either seat. Scoring returned no winner at **1–1** and **2–2**, and selected the leading seat at **2–1** and **1–2**. The supplied menu captures show three-star Turbo and equal handicaps. I reviewed the pinned European v1.0 ROM tests for exact attack damage, simultaneous draw credits and winnerless endings after either seat leads. [RAM measurements and captures](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/docs/RAM.md#L15) · [ROM regressions](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/tests/test_facts_rom.py#L49)
+
+Static review confirmed that both seats receive the same frozen facts and screenshot. The entrants swap between sets with P1/Ryu and P2/Ken fixed, and a winnerless decider reuses the recorded flip. Replay uses the core’s PAL frame rate and the audio samples from those frames. The known low-severity live-clock restart on resume remains a broadcast issue. [Decision messages](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/referee/game.py#L285) · [Seat schedule](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/referee/match.py#L219) · [Replay encoding](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/replay/video.py#L63)
+
+**Low — recovered pause records have a documentation exception.** If the referee stops after recording a tenth failure but before writing the pause, resume creates a `recovered: true` pause with the correct seat and decision but no `observed_at`. Document that a recovered pause has no historical observation timestamp. The streak reset works. [Recovery path](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/referee/game.py#L219) · [Pause record specification](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/rules/RULES.md#L281)
+
+I matched **all 89 SHA-256 entries** in `REVIEW.json` and ran **14 screen tests**, all passing. My transport checks used the snapshot’s referee, anonymous pipes, simulated process status, and in-memory tape and emulator stand-ins. The **354**, **361**, and **370** full-suite passes on earlier commits and the **142** focused real-process/ROM checks are operator-reported. A fresh full-suite result for this commit remains unverified.
+
+Administrator provisioning, subscription logins, effective account permissions, shared asset and start-state hashes, independent builds and training, and frozen-player review remain deployment checks. Neither player has been built. [Staged workflow](https://github.com/binRick/sf2/blob/8a8122655cda6cc30ea19c2d9fa737b69845f076/rules/RUNBOOK.md#L7)
+
+### Proposed `rules/SIGNOFF.md` text
+
+> The independent ChatGPT-side source audit withholds sign-off for `8a8122655cda6cc30ea19c2d9fa737b69845f076`. A timely explicit down signal between void-pause settlement and the recorded pause boundary can reset or preserve the signaling seat’s failure streak depending on callback order. Use one recorded cutoff for adjudication and verify identical pause records and resumed streaks in both seat orderings before sign-off.
