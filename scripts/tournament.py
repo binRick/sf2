@@ -230,6 +230,23 @@ def worker():
     write(WORK/'champion.json',dict(champion=champion,qualification='this facts-only tournament and declared rules'))
     status('tournament complete; verified videos ready for story editing',champion=champion)
 
+def wait_run():
+    import urllib.request
+    while True:
+        guard()
+        with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags',timeout=15) as response:
+            installed={m['name'] for m in json.load(response)['models']}
+        missing=[m['model'] for m in MODELS.values() if m['model'] not in installed]
+        if not missing:return worker()
+        # Only wait while the actual downloader process is confirmed alive.
+        pull_pid=(SSD/'pulls.pid').read_text().strip()
+        if not pull_pid.isdigit():raise RuntimeError('Invalid downloader PID')
+        probe=subprocess.run(['ssh','mini','ps -p '+pull_pid+' -o command='],capture_output=True,text=True)
+        if probe.returncode or 'pull_models.py' not in probe.stdout:
+            raise RuntimeError('Downloads stopped with missing models: '+', '.join(missing))
+        status('waiting for active model downloads',missing=missing,download_pid=int(pull_pid))
+        time.sleep(30)
+
 def series(stage,a,b):
     # First two games swap seats; the third seat draw is deterministic and declared before play.
     wins={a:0,b:0}
@@ -245,11 +262,12 @@ def series(stage,a,b):
     raise RuntimeError('Playoff unresolved after five games; no invented winner')
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('action',choices=['prepare','preflight','run','standings']);a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('action',choices=['prepare','preflight','run','wait-run','standings']);a=ap.parse_args()
     try:
         if a.action=='prepare':prepare()
         elif a.action=='preflight':asyncio.run(preflight())
         elif a.action=='standings':print(json.dumps(standings(),indent=2))
+        elif a.action=='wait-run':wait_run()
         else:worker()
     except Exception as e:
         status('stopped; recordings preserved',error=str(e));raise
