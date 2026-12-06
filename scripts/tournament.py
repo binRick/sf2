@@ -242,11 +242,22 @@ def worker():
     status('tournament complete; verified videos ready for story editing',champion=champion)
 
 def wait_run():
-    import urllib.request
+    import urllib.request,urllib.error
+    failures=0
     while True:
         guard()
-        with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags',timeout=15) as response:
-            installed={m['name'] for m in json.load(response)['models']}
+        try:
+            with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags',timeout=15) as response:
+                installed={m['name'] for m in json.load(response)['models']}
+            failures=0
+        except (urllib.error.URLError,TimeoutError):
+            pid=int((WORK/'local-ollama.pid').read_text())
+            process=subprocess.run(['ps','-p',str(pid),'-o','comm='],capture_output=True,text=True)
+            failures+=1
+            if process.returncode or 'ollama' not in process.stdout or failures>=10:raise
+            status('waiting for live inference service startup',pid=pid,attempt=failures)
+            time.sleep(30)
+            continue
         missing=[m['model'] for m in MODELS.values() if m['model'] not in installed]
         if not missing:return worker()
         # Only wait while the actual downloader process is confirmed alive.
