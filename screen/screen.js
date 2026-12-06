@@ -3,7 +3,6 @@
 // capture exposes window.sf2Render(state, now_ms) for the video renderer and runs no timers.
 import { render } from "./render.mjs";
 
-const FRAME_MS = 1000 / 60;
 const MAX_QUEUED_FRAMES = 120; // past this the page is lagging; skip ahead rather than fall further behind
 
 const root = document.getElementById("screen");
@@ -33,7 +32,7 @@ function live() {
     s.tape.frame_index = f.frame_index;
     s.panels.left.holding = f.holding.P1 || [];
     s.panels.right.holding = f.holding.P2 || [];
-    s.header.fight_time_s = base.t + (f.n - base.n) / 60;
+    s.header.fight_time_s = base.t + (f.n - base.n) / s.fps;
   }
 
   const es = new EventSource("/events?k=" + encodeURIComponent(params.get("k") || ""));
@@ -48,8 +47,9 @@ function live() {
   function tick(ts) {
     if (frames.length > MAX_QUEUED_FRAMES) frames.splice(0, frames.length - MAX_QUEUED_FRAMES);
     if (clock === null || !frames.length || ts - clock > 100) clock = ts;
-    while (state && frames.length && ts - clock >= FRAME_MS - 0.5) {
-      clock += FRAME_MS;
+    const frameMs = state ? 1000 / state.fps : Infinity;
+    while (state && frames.length && ts - clock >= frameMs - 0.5) {
+      clock += frameMs;
       shown = frames.shift();
       applyFrame(state, shown);
     }

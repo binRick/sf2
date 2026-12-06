@@ -164,6 +164,8 @@ class _Game:
             user = player_run_as(seat.spec, self.cfg)
             await clear_stale(f"{side} ({seat.player})", run_as=user, pid_file=None if user else self._pid_file(side))
         self._open_tape(resume)
+        if hasattr(self.screen, "game_timing"):
+            self._show("game_timing", self.emu.fps, self.cfg.frames_per_decision)
         if hasattr(self.screen, "game_started"):  # optional: lets a live screen follow the match from game to game
             self._show("game_started", self.spec, self.real_time_ms)
         if resume and hasattr(self.screen, "resumed"):  # the wait since the pause is not REAL TIME
@@ -402,7 +404,9 @@ class _Game:
         p = self.players[side]
         if not task.done():
             if p.deadline is not None and p.deadline <= cutoff:  # its time was up before the down: it is due now
-                await asyncio.wait({task}, timeout=self.cfg.answer_timeout_s)
+                # ask is bounded by its deadline, reader catch-up and diagnostic
+                # grace. A short answer timeout must not cut that settlement off.
+                await asyncio.shield(task)
             else:
                 await p.caught_up(cutoff)
                 p.sync()

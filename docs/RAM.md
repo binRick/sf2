@@ -27,3 +27,21 @@ bout. Unequal-health timeouts and KOs follow the ROM's ordinary round counters.
 `tests/test_facts_rom.py` reproduces menu-independent walks, jumps, hits, KOs in both
 seats, and this full tied-timeout sequence. `tests/test_menus.py` checks deterministic
 power-on scripts and the facts in both Ryu/Ken start states. Other ROM versions are refused.
+
+## Exact zero is not a KO
+
+The first independent audit identified that display normalization lost the distinction between zero and 255.
+A controlled engine experiment writes zero to the health byte in the ordinary live start state, then holds
+the affected fighter toward the opponent for thirty frames. The byte stays zero, round state stays 10,
+and the fighter moves (P2 x 307→242 in the initial reproduction). Both seats now have ROM regression tests.
+Phase detection uses the raw health range, so zero remains playable and the KO sentinel leaves fighting;
+the public health value remains zero in both cases. This experiment modifies test WRAM only, never a match.
+
+Additional natural ROM paths now check every frame's round counters: the untouched game credits both
+players together from 0–0 to 1–1; after a P1 KO, later draws lift 1–0 to 1–1 and end the bout without a winner;
+a P1 KO followed by a P2 KO and draws also ends 1–1. No transient two-round winner was observed.
+The six buttons' damage from the same starting range is checked in increasing strength order for punches
+and kicks (measured example: 6/23/31 and 13/23/36).
+
+The boot script's untouched menu settings are also captured for review:
+[three-star Turbo](media/setup-speed.png) and [equal attack handicaps](media/setup-handicap.png).

@@ -47,13 +47,20 @@ def test_ko_round_and_game(emu,start_ss,side):
 
 
 def test_repeated_full_health_draws_follow_rom(emu,start_ss):
-    trace=phase_trace(emu,start_ss,'15000:-|-')
+    emu.load_state(start_ss)
+    trace, changes, previous = [], [], (0, 0)
+    for _ in range(15000):
+        emu.step([], [])
+        f = read_facts(emu.ram())
+        trace.append(f.phase)
+        counts = (f.p1.rounds_won, f.p2.rounds_won)
+        if counts != previous:
+            changes.append((previous, counts))
+            previous = counts
     assert Phase.GAME_OVER in trace
-    first=trace.index(Phase.GAME_OVER)
+    first = trace.index(Phase.GAME_OVER)
     assert 14800 < first < 15000
-    # Three drawn rounds credit both fighters once; the fourth ends the bout.
-    f=read_facts(emu.ram())
-    assert f.p1.rounds_won == f.p2.rounds_won == 1
+    assert changes == [((0, 0), (1, 1))]  # both credits are visible in the very same emulated frame
 
 
 def test_simultaneous_round_credits_have_no_arbitrary_winner():
@@ -74,3 +81,49 @@ def test_unequal_health_timeout_credits_the_health_leader(emu, start_ss):
 def test_each_attack_reaches_the_game(emu, start_ss, attack):
     f = read_facts(at(emu, start_ss, FIGHT_READY+f';40:right|-;3:{attack}|-;40:-|-'))
     assert f.p2.health < MAX_HEALTH and f.p1.health == MAX_HEALTH
+
+
+@pytest.mark.parametrize('side,offset,direction', [('p1',0x530,'right'), ('p2',0x730,'left')])
+def test_exact_zero_health_is_still_live_and_can_move(emu, start_ss, side, offset, direction):
+    import ctypes
+    from referee.libretro import MEMORY_SYSTEM_RAM
+    at(emu, start_ss, FIGHT_READY)
+    ptr = emu._core._lib.retro_get_memory_data(MEMORY_SYSTEM_RAM)
+    ctypes.memmove(ptr+offset, b'\x00', 1)  # controlled engine experiment, never used in a match
+    before = getattr(read_facts(emu.ram()), side).x
+    for _ in range(30):
+        emu.step([direction] if side=='p1' else [], [direction] if side=='p2' else [])
+    ram = emu.ram()
+    f = read_facts(ram)
+    assert ram[offset] == 0 and ram[0xc6] == 10
+    assert f.phase == Phase.FIGHTING and getattr(f, side).health == 0
+    assert getattr(f, side).x != before
+
+
+def test_attack_strengths_match_the_six_physical_buttons(emu, start_ss):
+    damage = {}
+    for attack in ['LP', 'MP', 'HP', 'LK', 'MK', 'HK']:
+        f = read_facts(at(emu, start_ss, FIGHT_READY+f';40:right|-;3:{attack}|-;40:-|-'))
+        damage[attack] = MAX_HEALTH - f.p2.health
+    assert 0 < damage['LP'] < damage['MP'] < damage['HP']
+    assert 0 < damage['LK'] < damage['MK'] < damage['HK']
+
+
+@pytest.mark.parametrize('tied', [False, True])
+def test_draws_after_ko_rounds_end_without_a_false_two_round_winner(emu, start_ss, tied):
+    mirrored = ROUND_WIN_P1.replace('right|-','-|left').replace('HP|-','-|HP')
+    script = FIGHT_READY+ROUND_WIN_P1+(mirrored if tied else '')
+    f = read_facts(at(emu,start_ss,script))
+    assert (f.p1.rounds_won,f.p2.rounds_won) == (1, 1 if tied else 0)
+    changes, previous = [], (f.p1.rounds_won,f.p2.rounds_won)
+    for _ in range(15000):
+        emu.step([], [])
+        f = read_facts(emu.ram())
+        counts = (f.p1.rounds_won,f.p2.rounds_won)
+        if counts != previous:
+            changes.append((previous, counts))
+            previous = counts
+        if f.phase == Phase.GAME_OVER:
+            break
+    assert f.phase == Phase.GAME_OVER and counts == (1, 1)
+    assert changes == ([] if tied else [((1, 0), (1, 1))])

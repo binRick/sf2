@@ -80,7 +80,11 @@ def make_workspace(repo: Path, side: Side, dest: Path, training_tapes: list[Path
     for name in COPY_FILES:
         if (repo / name).exists():
             shutil.copy2(repo / name, dest / name)
-    shutil.copytree(repo / "players" / side, dest / "players" / side, ignore=_JUNK)
+    seed = repo / "players" / side
+    if seed.is_dir():
+        shutil.copytree(seed, dest / "players" / side, ignore=_JUNK)
+    else:
+        (dest / "players" / side).mkdir(parents=True)
     (dest / "sf2.toml").write_text(_workspace_toml(repo))
     (dest / "BRIEF.md").write_text(render_brief(side, repo))
     add_training_tapes(dest, training_tapes)

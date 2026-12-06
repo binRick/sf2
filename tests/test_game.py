@@ -546,3 +546,20 @@ async def test_a_failing_screen_does_not_change_the_game(emu, cfg, tmp_path):
 
     r = await run_game(emu, spec("dummy:random:1", "dummy:crash:3", cfg), cfg, tmp_path, screen=Broken())
     assert r.status == "paused" and r.decisions == 2
+
+
+async def test_live_publisher_uses_the_core_pal_rate_and_configured_plan_length(emu, cfg, tmp_path):
+    from referee.screen_server import start_screen
+    c = dataclasses.replace(cfg, frames_per_decision=6)
+    screen = start_screen(c, 0)
+    try:
+        r = await run_game(emu, spec('dummy:idle', 'dummy:crash:3', c), c, tmp_path, screen)
+        assert r.status == 'paused'
+        state = screen.model.state()
+        assert state['fps'] == emu.fps and 50 < state['fps'] < 51
+        assert screen.model.n_frames == 6 and len(state['panels']['left']['plan']) == 6
+        n = screen.model.first_n
+        screen.frame(n+3000, b'x', None, {})
+        assert abs(screen.model.state()['header']['fight_time_s'] - 3000/emu.fps) < 0.001
+    finally:
+        screen.close()

@@ -73,6 +73,12 @@ class Answer:
 
 
 _EXITED = object()  # resolves a pending decision when the player is down
+SF2_USERS = {"claude": "sf2claude", "chatgpt": "sf2chatgpt"}
+
+
+def require_sf2_user(user: str) -> None:
+    if user not in SF2_USERS.values():
+        raise ValueError(f"refusing non-SF2 player account {user!r}; use sf2claude or sf2chatgpt")
 
 
 def _is_int(v) -> bool:
@@ -81,6 +87,7 @@ def _is_int(v) -> bool:
 
 def run_as_command(user: str, folder: Path) -> list[str]:
     """Run ./run in folder as another local user, with only that user's environment (runbook option B)."""
+    require_sf2_user(user)
     inner = f". ~/.sf2-env && cd {shlex.quote(str(folder))} && exec ./run"
     return ["sudo", "-n", "-u", user, "-H", "env", "-i", f"HOME=/Users/{user}", "bash", "-c", inner]
 
@@ -88,6 +95,7 @@ def run_as_command(user: str, folder: Path) -> list[str]:
 def run_as_cleanup(user: str) -> list[str]:
     """Kill every process of a run_as player's user. The referee's own signals can't reach another user's processes,
     and this also catches any that left the player's process group. Nothing else may run as that user meanwhile."""
+    require_sf2_user(user)
     return ["sudo", "-n", "-u", user, "/usr/bin/pkill", "-KILL", "-u", user]
 
 
@@ -240,7 +248,7 @@ def player_command(spec: str, cfg: Config) -> tuple[list[str], Path]:
         folder = (cfg.root / Path(spec).expanduser()).resolve()  # relative to the repo, or absolute
         found = configured_player(spec, cfg)
         if found and found[1].run_as:
-            return run_as_command(found[1].run_as, folder), cfg.root
+            return run_as_command(player_run_as(spec, cfg), folder), cfg.root
         return ["./run"], folder
     kind, _, n = spec.removeprefix("dummy:").partition(":")
     if kind not in DUMMY_KINDS:
@@ -260,6 +268,8 @@ def player_command(spec: str, cfg: Config) -> tuple[list[str], Path]:
 
 def player_run_as(spec: str, cfg: Config) -> str | None:
     found = configured_player(spec, cfg)
+    if found and found[1].run_as and found[1].run_as != SF2_USERS.get(found[0]):
+        raise ValueError(f"[players.{found[0]}] run_as must be {SF2_USERS.get(found[0])!r}")
     return found[1].run_as if found else None
 
 
@@ -354,7 +364,7 @@ class PlayerProcess:
 
     @property
     def deadline(self) -> float | None:
-        """The monotonic deadline of the decision being asked, or None when none is."""
+        """The latest dispatched decision's monotonic deadline, retained through adjudication."""
         return self._deadline
 
     def sync(self) -> None:
@@ -452,7 +462,9 @@ class PlayerProcess:
                 self._down("stdin_closed")
             got = _EXITED
         finally:
-            self._current = self._pending = self._deadline = None
+            self._current = self._pending = None
+            # Keep the dispatch/deadline until the next ask. The referee may still
+            # be adjudicating this decision while down_reason waits for an exit.
         if got is _EXITED:
             seconds = time.monotonic() - dispatched
             return self._answer("down", None, None, await self.down_reason(), seconds, dispatched, None)

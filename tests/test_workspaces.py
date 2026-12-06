@@ -102,3 +102,18 @@ def test_workspace_cli_guards(tmp_path, capsys):
     assert "not the chatgpt workspace" in capsys.readouterr().err
     assert main(["workspace", "--side", "claude", "--dest", str(dest), "--tapes", str(tape)]) == 1  # tape already there
     assert "cannot add tapes" in capsys.readouterr().err
+
+
+def test_build_workspaces_work_without_seed_player_directories(tmp_path):
+    import shutil
+    source = tmp_path/'source'
+    source.mkdir()
+    for name in ('referee', 'screen', 'scripts', 'rules'):
+        shutil.copytree(REPO/name, source/name, ignore=shutil.ignore_patterns('__pycache__'))
+    for name in ('sf2.toml', 'pyproject.toml', 'uv.lock', '.python-version', '.gitignore'):
+        shutil.copy2(REPO/name, source/name)
+    assert not (source/'players').exists()
+    workspaces = [make_workspace(source, side, tmp_path/side) for side in ('claude','chatgpt')]
+    assert (workspaces[0]/'players/claude').is_dir() and not (workspaces[0]/'players/chatgpt').exists()
+    assert (workspaces[1]/'players/chatgpt').is_dir() and not (workspaces[1]/'players/claude').exists()
+    assert all((ws/'rules/RULES.md').read_bytes() == (source/'rules/RULES.md').read_bytes() for ws in workspaces)

@@ -24,6 +24,7 @@ SHOTS = Path(tempfile.mkdtemp(prefix="sf2-shots-"))  # a shared screenshot root,
 def players_can_read_shots(monkeypatch):
     """No sf2claude/sf2chatgpt users here: the player users' read check passes, unless a test says otherwise."""
     monkeypatch.setattr(match_mod, "_user_can_read", lambda user, root: True)
+    monkeypatch.setattr(match_mod, "_user_can_write", lambda user, root: False)
 
 
 def finals_cfg():
@@ -444,3 +445,51 @@ def test_match_cli_refuses_an_empty_screenshot_root(tmp_path):
                        cwd=cfg.root, capture_output=True, text=True, env={**os.environ, "SF2_SHOTS_ROOT": ""})
     assert p.returncode == 1 and "refused" in p.stderr and "no run_as" in p.stderr
     assert not (tmp_path / "m").exists()
+
+
+@pytest.mark.parametrize('claude,chatgpt', [('mkclaude','mkchatgpt'), ('someone','someoneelse'),
+                                         ('sf2chatgpt','sf2claude')])
+async def test_foreign_or_swapped_accounts_are_refused_before_cleanup(cfg, tmp_path, monkeypatch, claude, chatgpt):
+    touched = []
+    async def cleanup(*args, **kwargs):
+        touched.append((args, kwargs))
+    monkeypatch.setattr('referee.game.clear_stale', cleanup)
+    wrong = _run_as(finals_cfg(), claude, chatgpt)
+    state = finals()
+    with pytest.raises(EntrantError, match='run_as must be'):
+        await run_match(wrong, tmp_path, state, emu=object())
+    state.save(tmp_path)
+    with pytest.raises(EntrantError, match='run_as must be'):
+        await resume_match(wrong, tmp_path, emu=object())
+    assert not touched
+
+
+async def test_finals_reject_screenshot_root_containing_the_match_before_writing(tmp_path, monkeypatch):
+    from referee.match import ShotsRootError
+    root = tmp_path/'shared'
+    root.mkdir()
+    match_dir = root/'finals-1'
+    cfg = _shots(root)
+    with pytest.raises(ShotsRootError, match='inside the screenshot root'):
+        await run_match(cfg, match_dir, finals(), emu=object())
+    assert not match_dir.exists()
+    assert root.stat().st_mode & 0o777 == 0o755
+    finals().save(match_dir)
+    os.chmod(match_dir, 0o700)
+    with pytest.raises(ShotsRootError, match='inside the screenshot root'):
+        await resume_match(cfg, match_dir, emu=object())
+    assert match_dir.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.parametrize('writable', [True, None])
+def test_finals_refuse_writable_or_unverifiable_screenshot_directory(tmp_path, monkeypatch, writable):
+    from referee.match import ShotsRootError, verify_finals_shots_root
+    root = tmp_path/'shared'
+    root.mkdir()
+    match_dir = tmp_path/'private'/'finals-1'
+    game_dir = match_dir/'set1-game1'
+    target = root/'finals-1'/'set1-game1'
+    target.mkdir(parents=True)
+    monkeypatch.setattr(match_mod, '_user_can_write', lambda user, folder: writable if folder == target else False)
+    with pytest.raises(ShotsRootError, match='cannot write'):
+        verify_finals_shots_root(_shots(root), match_dir, game_dir)

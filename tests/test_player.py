@@ -599,3 +599,15 @@ async def test_a_local_player_notes_its_group_while_it_runs(cfg, tmp_path):
     finally:
         await p.stop()
     assert not pid_file.exists()
+
+
+@pytest.mark.parametrize('user', ['mkclaude', 'mkchatgpt', 'root', 'somebody'])
+async def test_account_wide_cleanup_never_targets_non_sf2_users(user, monkeypatch):
+    called = []
+    async def output(command):
+        called.append(command)
+        return 0, '', ''
+    monkeypatch.setattr(player_mod, '_output', output)
+    with pytest.raises(ValueError, match='non-SF2'):
+        await player_mod.clear_stale('bad config', run_as=user)
+    assert called == []

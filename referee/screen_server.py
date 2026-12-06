@@ -199,9 +199,10 @@ class Publisher:
     """
 
     def __init__(self, model: ScreenModel, server: ScreenServer, players: dict[str, PlayerInfo] | None = None,
-                 fps: float = 60.0, mode: str = "live"):
+                 fps: float | None = None, mode: str = "live"):
         self.model, self.server = model, server
-        self.players, self.fps, self.mode = players or {}, fps, mode
+        self.players, self.fps, self.mode = players or {}, model.fps if fps is None else fps, mode
+        self.frames_per_decision = model.n_frames
         self._lock = threading.Lock()
         server.set_snapshot(self._snapshot)
 
@@ -213,11 +214,14 @@ class Publisher:
         if self.server.has_clients:
             self.server.broadcast("state", self._snapshot())
 
+    def game_timing(self, fps: float, frames_per_decision: int) -> None:
+        self.fps, self.frames_per_decision = fps, frames_per_decision
+
     def game_started(self, spec, real_time_ms: int = 0) -> None:
         with self._lock:
             self.model = ScreenModel(spec.header_label, spec.score, _seat_info(spec.p1, "P1", self.players),
                                      _seat_info(spec.p2, "P2", self.players), self.fps, self.mode,
-                                     real_time_ms=real_time_ms)
+                                     real_time_ms=real_time_ms, frames_per_decision=self.frames_per_decision)
         self._push_state()
 
     def asked(self, decision: int, wall_ms: int) -> None:

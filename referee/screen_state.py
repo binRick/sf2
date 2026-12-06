@@ -145,7 +145,7 @@ class ScreenModel:
         real = self.real_ms / 1000
         src = "" if self.png is None else "data:image/png;base64," + base64.b64encode(self.png).decode()
         return {
-            "v": 1, "mode": self.mode,
+            "v": 1, "mode": self.mode, "fps": self.fps,
             "header": {"label": self.header_label, "score": list(self.score),
                        "fight_time_s": round(fight, 3), "real_time_s": round(real, 3)},
             "frame": {"n": self.frame_n, "src": src},

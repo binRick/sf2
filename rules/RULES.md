@@ -55,6 +55,8 @@ The referee follows the game. When the round clock runs out, the game decides:
   fighters a round. The referee preserves the ROM's counters, including simultaneous increments;
 - the game ends when either fighter has two rounds or the ROM reaches its end-of-bout state. An ended
   bout with neither fighter on two rounds is recorded with no winner and replayed as a new game.
+  Both fighters reaching two rounds together is also no-winner; a simultaneous credit from 1–0 to 2–1 gives
+  the game to the fighter on two rounds.
 
 The referee gives plain facts only. It adds no advice, no interpreted distances and no suggestions.
 
@@ -71,7 +73,9 @@ pauses (section 6), the referee sends `bye` without `game_over` and stops both p
 new player processes.
 
 In the finals, each player runs as its own local user account. The screenshot folder can be read but not written.
-Before the finals start or resume, the referee checks that both players' users can read it.
+Before the finals start or resume, the referee checks that both players' users can read it and cannot write it.
+The screenshot root and private match directory must not contain one another; existing screenshot directories
+are checked again before each game.
 
 ### The wire
 
@@ -130,6 +134,8 @@ Before the finals start or resume, the referee checks that both players' users c
 ### The facts
 
 - `timer`: the round clock as shown on the screen (counts down).
+- Zero `health` can still be a standing fighter when `phase` is `fighting`. The raw KO sentinel is 255;
+  a knocked-out fighter is shown with health zero and the phase leaves `fighting`.
 - `phase`: one of `intro`, `fighting`, `round_over`, `game_over`. You are asked only in `fighting`.
 - For each fighter: `health` (full health is 176), `x` (horizontal position in arena pixels, growing to the
   right), `y` (vertical position in screen pixels, growing downwards: 192 standing, about 124 at the top of a
@@ -182,7 +188,7 @@ L/M/H mean light/medium/heavy; P/K mean punch/kick. Block by holding away from t
 The referee maps them to the SNES default layout: Y = LP, X = MP, L = HP, B = LK, A = MK, R = HK.
 
 Directions are raw pad directions, not "toward" and "away". A fighter facing left walks toward the other fighter
-with `left`. Which way a fighter faces follows from the x positions in the facts.
+with `left`. Facing usually follows the x positions; turning can be delayed during jumps and attacks, so also read the screenshot.
 
 ## 5. What a reply must look like
 
@@ -258,13 +264,14 @@ referee happens to look at them.
 - A player that goes down after the decision has closed does not void it: the decision is completed (its frames run
   with both sides' answers), and the match pauses right after its frames, before anything else is asked.
 
-The referee also pauses the match when a game is stuck: at most 30000 frames (about 8 minutes of game time) run in
+The referee also pauses the match when a game is stuck: at most 30000 frames (about 10 minutes of game time) run in
 one attempt. The frame that reaches 30000 is the last one run, even in the middle of a decision's 12 frames or of a
 stretch the referee runs ahead; that decision is completed with the frames that ran. If the game ended on or before
 that frame, it is scored; otherwise the match pauses as stuck. A match stopped by a referee crash or by the operator
 is paused where it stopped. A
 pause of either kind is resumed like one for a down player.
 
+The designated accounts are `sf2claude` for Claude and `sf2chatgpt` for ChatGPT. Other or swapped accounts are refused.
 Before it starts a player, for a new game or a resume, the referee makes sure nothing from an earlier attempt is
 still running for it: it kills what is left (for a player that runs as its own user, every process of that user) and
 checks that nothing is (apart from a fixed list of macOS's own background programs, which the system restarts by
@@ -284,7 +291,7 @@ The test: is the text the model sees chosen by code that looked at the current s
 tips are banned. Fixed text is fine, whatever it says.
 
 - **Fixed prompt: allowed.** Any text written before the finals and sent the same way every time: instructions, a
-  move list, general strategy, and even conditional advice such as "after your spear hits, walk in and uppercut".
+  move list, general strategy, and even conditional advice such as "after your fireball hits, walk in and attack".
   That is where training goes. The model still has to recognise the moment and pick the buttons.
 - **Situation-picked text: banned.** Code that inspects the facts or the screenshot and adds, removes or picks
   advice, suggested moves, warnings or "you are in range" labels.

@@ -4,17 +4,21 @@
 2. `uv run python -m referee boot` generates both Ryu/Ken and Ken/Ryu starts.
 3. Test the arena: `uv run python -m referee practice --p1 dummy:random:1 --p2 dummy:random:2 --screen`.
    Open the access-key URL printed by the runner. Each game writes its own tape.
-4. Build separate player workspaces with `referee workspace --side claude --dest /path/to/claude-workspace`
-   and the same command with `--side chatgpt`. Give each builder only its rendered BRIEF.md.
-   Both read the same rules; each builds and practices its own executable `players/<side>/run`.
-5. Review both players against RULES.md section 7. The SF2 rules and implementation need their own audit;
-   MK sign-offs do not apply. Record training durations and practice counts.
-6. Before finals, provision **SF2-specific** isolated accounts. `ops/setup-player-users.sh` is the setup helper;
-   read it before running because it creates local users and sudo rules. It is not run by initial setup.
-   Keep operator tapes private, outside player workspaces; do not expose either player's source to the other.
-   Configure the absolute approved player folders and distinct `run_as` users in sf2.toml.
-   Each account needs a `.sf2-env` and its own CLI subscription login. Do not reuse MK accounts.
-   Use `/Users/Shared/sf2-shots` for screenshots. The finals runner checks readability as each player user.
+4. Audit the shared rules and referee read-only with both sides, fix blockers, and record the reviewed commit.
+   MK sign-offs do not apply. Before handing over the build workspaces, provision **SF2-specific** accounts
+   with `sudo bash ops/setup-player-users.sh`. The helper creates `sf2claude`, `sf2chatgpt`, their private
+   homes and workspaces, the SF2 group/sudo rule, read-only shared ROM/core/start states, and a shared
+   screenshot root. It requires the operator's administrator password and each CLI subscription login.
+   Never send passwords or tokens to an agent. Do not reuse MK accounts or run the two builders as the operator.
+5. Give each builder only its own `/Users/<account>/workspace/BRIEF.md`, and launch it as that account.
+   The helper uses `referee workspace --side claude|chatgpt` to copy identical rules and referee code;
+   no other player's folder is included. Both sides build and practice `players/<side>/run` independently.
+   Record actual training durations, practice counts, results and model latencies.
+6. Review both completed players against RULES.md section 7. Keep operator tapes private and outside player
+   workspaces. Configure the approved absolute player folders and their designated `run_as` identities
+   in the operator's sf2.toml. Each account has its own `.sf2-env` and subscription login.
+   `/Users/Shared/sf2-shots` is readable but not writable by either player. The finals runner checks this
+   and rejects overlapping tape/screenshot paths on start, resume and before each game.
 7. `uv run python -m referee match --claude /approved/claude --chatgpt /approved/chatgpt --screen`.
    Finals refuse the default empty `run_as` values until isolation is configured. Practice works immediately.
    A paused run exits 2 and prints `referee resume MATCH_DIR`. A resume kills stale player processes,
@@ -29,3 +33,6 @@ CLI credentials or built player workspaces. The tracked demo image is a genuine 
 
 For narrated videos and Shorts, use the saved MK announcer voice with arena 35 as specified in
 [AGENTS.md](../AGENTS.md). Keep the raw game replay separate from the narrated production cut.
+
+Winnerless games repeat under the published format without a numerical retry cap. If both players remain
+passive, the operator may pause the run; it must never invent a winner to break the tie.

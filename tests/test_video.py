@@ -76,3 +76,35 @@ def test_video_shows_lit_controller(emu, cfg, recorded_game, tmp_path):  # noqa:
     crop = lambda im: im[y:y + h, x:x + w]
     assert np.abs(crop(lit) - crop(dark)).mean() > 5  # the button really looks different when lit
     assert np.abs(crop(still) - crop(lit)).mean() < np.abs(crop(still) - crop(dark)).mean() / 2
+
+
+def test_live_browser_paces_and_counts_pal_frames():
+    """The live page must wait twenty ms per PAL frame and compute elapsed time from that same rate."""
+    state = json.loads((SCREEN/'fixtures/decision6.json').read_text())
+    state['fps'] = 50.006978908188586
+    state['frame']['n'] = 0
+    state['header']['fight_time_s'] = 0
+    server = ScreenServer(port=0, static_dir=SCREEN)
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel='chrome')
+            page = browser.new_page()
+            page.add_init_script('''
+                window.__listeners = {};
+                window.EventSource = class { addEventListener(k, fn) { window.__listeners[k] = fn; } };
+                window.requestAnimationFrame = fn => { window.__tick = fn; };
+            ''')
+            page.goto(server.page_url())
+            page.wait_for_function('typeof window.__listeners.frame === "function"')
+            page.evaluate('s => window.__listeners.state({data: JSON.stringify(s)})', state)
+            page.evaluate('''() => {
+                window.__tick(0);
+                window.__listeners.frame({data: JSON.stringify({n:3000, src:'', frame_index:0, holding:{P1:[],P2:[]}})});
+                window.__tick(17);
+            }''')
+            assert page.locator('[data-k=fight]').inner_text() == '0:00.0'
+            page.evaluate('window.__tick(20)')
+            assert page.locator('[data-k=fight]').inner_text() == '0:59.9'
+            browser.close()
+    finally:
+        server.stop()

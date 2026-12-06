@@ -140,3 +140,28 @@ async def test_a_side_that_misses_its_deadline_and_then_exits_does_not_void_it(c
         assert down == {} and answers["P1"].status == "ok" and answers["P2"].status in ("late", "down")
     finally:
         await stop(g)
+
+
+import pytest
+
+
+@pytest.mark.parametrize('lost', ['P1', 'P2'])
+async def test_stdout_closing_after_its_deadline_keeps_the_decision(cfg, tmp_path, lost):
+    """EOF while the process stays alive must not let diagnostic exit-code waiting void a settled move."""
+    import dataclasses
+    fast = dataclasses.replace(cfg, answer_timeout_s=0.15)
+    closes_stdout = player(before=0.22, reply="(__import__('os').close(1), __import__('time').sleep(30))")
+    g = await game(fast, tmp_path, closes_stdout if lost == 'P1' else player(),
+                   closes_stdout if lost == 'P2' else player())
+    try:
+        task = asyncio.create_task(g._ask_both(messages()))
+        await asyncio.sleep(0.02)
+        time.sleep(0.45)  # reader threads stamp the timely reply and post-deadline EOF before the loop resumes
+        answers, down = await task
+        other = 'P2' if lost == 'P1' else 'P1'
+        assert down == {} and answers[other].status == 'ok'
+        assert answers[lost].status in ('late', 'down')
+        assert g.players[lost]._proc.returncode is None
+        assert g.players[lost].down_at > answers[lost].dispatched + fast.answer_timeout_s
+    finally:
+        await stop(g)

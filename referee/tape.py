@@ -35,7 +35,10 @@ def shots_dir(game_dir: Path, root: Path | None = None) -> Path:
     copy in frames/), and replay never reads it."""
     game_dir = Path(game_dir)
     if root is not None:
-        return Path(root) / game_dir.parent.name / game_dir.name
+        folder = Path(root) / game_dir.parent.name / game_dir.name
+        if folder.resolve() == game_dir.resolve() or folder.resolve().is_relative_to(game_dir.resolve()):
+            raise ValueError("the player screenshot directory overlaps the private tape")
+        return folder
     return game_dir.parent / f"{game_dir.name}.shots"
 
 

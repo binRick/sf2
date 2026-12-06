@@ -13,8 +13,8 @@ from referee.config import Config
 from referee.emulator import Emulator
 from referee.game import GameResult, GameSpec, ScreenSink, Seat, run_game
 from referee.menus import available_matchups, start_state_path
-from referee.player import configured_player
-from referee.tape import TapeReader
+from referee.player import SF2_USERS, configured_player
+from referee.tape import TapeReader, shots_dir
 
 GAMES_TO_WIN_SET = 3
 ENTRANTS = ("claude", "chatgpt")  # the finals entrants: their sf2.toml [players.*] keys
@@ -47,7 +47,17 @@ def _user_can_read(user: str, root: Path) -> bool:
     return p.returncode == 0
 
 
-def verify_finals_shots_root(cfg: Config, match_dir: Path) -> None:
+def _user_can_write(user: str, folder: Path) -> bool | None:
+    """False only when sudo successfully verifies that this player cannot write the directory."""
+    try:
+        p = subprocess.run(["sudo", "-n", "-u", user, "/bin/test", "-w", str(folder)],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.returncode == 0 if p.returncode in (0, 1) and not p.stderr.strip() else None
+
+
+def verify_finals_shots_root(cfg: Config, match_dir: Path, game_dir: Path | None = None) -> None:
     """The finals (start and every resume) put the players' screenshots under a shared root ([dirs] shots, or
     SF2_SHOTS_ROOT): set, an existing folder, outside the operator's home and the match folder (both private), and
     readable by each run_as player's user. Practice is not checked."""
@@ -64,10 +74,23 @@ def verify_finals_shots_root(cfg: Config, match_dir: Path) -> None:
         if root == private or root.is_relative_to(private):
             raise ShotsRootError(f"the screenshot root {root} is inside {what} ({private}), which the players "
                                  f"cannot read; use a shared folder such as /Users/Shared/sf2-shots")
+    if Path(match_dir).resolve().is_relative_to(root):
+        raise ShotsRootError("the match folder is inside the screenshot root; private tapes and screenshots must be disjoint")
+    target = shots_dir(game_dir, root) if game_dir is not None else root / Path(match_dir).name
+    target = target.resolve()
+    if not target.is_relative_to(root):
+        raise ShotsRootError("the screenshot directory resolves outside the shared root")
+    existing = [d for d in (root, *reversed(target.parents), target)
+                if (d == root or d.is_relative_to(root)) and d.exists()]
+    existing = list(dict.fromkeys(existing))
     for key in ENTRANTS:
         info = cfg.players.get(key)
-        if info is not None and info.run_as and not _user_can_read(info.run_as, root):
-            raise ShotsRootError(f"{info.run_as} ([players.{key}]) cannot read the screenshot root {root}")
+        if info is not None and info.run_as:
+            for folder in existing:
+                if not _user_can_read(info.run_as, folder):
+                    raise ShotsRootError(f"{info.run_as} ([players.{key}]) cannot read the screenshot root {folder}")
+                if _user_can_write(info.run_as, folder) is not False:
+                    raise ShotsRootError(f"cannot confirm {info.run_as} cannot write the screenshot directory {folder}")
 
 
 def verify_finals_entrants(cfg: Config, claude_spec: str, chatgpt_spec: str) -> None:
@@ -91,6 +114,8 @@ def verify_finals_entrants(cfg: Config, claude_spec: str, chatgpt_spec: str) -> 
                             f"the finals need a separate user")
         else:
             users[key] = info.run_as
+            if info.run_as != SF2_USERS[key]:
+                problems.append(f"[players.{key}] run_as must be {SF2_USERS[key]!r}; refusing another account")
     if len(users) == 2 and len(set(users.values())) == 1:
         problems.append(f"both finals players run as {next(iter(users.values()))!r}; they need two different users")
     specs = {"claude": claude_spec, "chatgpt": chatgpt_spec}
@@ -314,6 +339,8 @@ async def run_match(cfg: Config, match_dir: Path, state: MatchState, screen: Scr
             if spec is None:
                 break
             game_dir = match_dir / spec.game_id
+            if state.kind == "finals":
+                verify_finals_shots_root(cfg, match_dir, game_dir)
             reader = TapeReader(game_dir) if (game_dir / "meta.json").exists() else None
             if reader is not None and (done := reader.result()) is not None:
                 result = GameResult(**done)

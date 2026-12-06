@@ -120,12 +120,12 @@ DEFAULT_RAM_MAP = load_ram_map()
 MAX_HEALTH: int = DEFAULT_RAM_MAP.max_health
 
 
-def _phase(state: str, rounds: tuple[int, int], health: tuple[int, int]) -> Phase:
+def _phase(state: str, rounds: tuple[int, int], knocked_out: bool) -> Phase:
     if max(rounds) >= ROUNDS_TO_WIN_GAME or state == "game_over":
         return Phase.GAME_OVER
     if state == "intro":
         return Phase.INTRO
-    if state == "live" and min(health) > 0:
+    if state == "live" and not knocked_out:
         return Phase.FIGHTING
     return Phase.ROUND_OVER
 
@@ -151,7 +151,8 @@ def read_facts(ram: bytes, ram_map: RamMap | None = None) -> Facts:
     rounds = (m["p1_rounds"].value(ram), m["p2_rounds"].value(ram))
     return Facts(
         timer=m["timer"].value(ram),
-        phase=_phase(m["round_state"].name(ram), rounds, (_health(ram, m, "p1"), _health(ram, m, "p2"))),
+        phase=_phase(m["round_state"].name(ram), rounds,
+                     any(not 0 <= m[f"{p}_health"].value(ram) <= m.max_health for p in ("p1", "p2"))),
         p1=_fighter(ram, m, "p1", rounds[0]),
         p2=_fighter(ram, m, "p2", rounds[1]),
     )
