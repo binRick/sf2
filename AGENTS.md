@@ -24,3 +24,12 @@ Let Richard hear the narrated preview before uploading, as the voice skill speci
 
 The current `renders/demo.mp4` is an unnarrated dummy-game validation clip. The AI players,
 independent rules audit, narrated match videos and Shorts remain the production stages ahead.
+
+## Independent agents and isolation
+
+Richard explicitly authorized separate Claude and Codex sessions for the SF2 referee audits and independent
+player builds on 2026-12-05. Continue that work without requesting delegation approval again.
+Use fresh read-only auditor sessions on the same pinned commit. Run player builders and their model calls only
+as their respective `sf2claude` and `sf2chatgpt` accounts, after the manual administrator/login setup succeeds.
+Do not launch either builder as the operator while waiting for account setup. Never reuse or modify MK accounts
+or expose one player's source, prompts, training sentences or session history to the other builder.
