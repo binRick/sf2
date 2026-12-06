@@ -135,3 +135,14 @@ for the Astra Short. Neither is uploaded yet: two Safari helper attempts failed
 before file transfer or creation of a YouTube link. The upload workflow requires
 stopping after the failed retry. A task-local stable-window-ID helper is prepared
 for a fresh user-authorized attempt; shared skill helpers were not modified.
+
+Richard authorized a fresh retry. Both remaining cuts are now uploaded with no
+issues in YouTube's initial checks and their chosen custom thumbnails saved:
+[full Sol–Astra exhibition](https://youtu.be/bcXHd1vEF4A), scheduled public on
+December 6 at 8:00 PM Eastern, and
+[Astra's three-health round](https://youtu.be/ND1WDSXbWnw), scheduled public at
+8:15 PM Eastern. Studio readback after reload confirms Scheduled visibility and
+Games placement for both. Signed Studio thumbnail images were downloaded and
+visually checked against the selected designs. Public thumbnail endpoints are
+not yet available while scheduled; initial music checks are not a final rights
+clearance. Runtime publication records retain links, schedules and QA evidence.
