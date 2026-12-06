@@ -34,7 +34,7 @@ def main():
         title = work / 'title.txt'
         title.write_text(item['heading'])
         labels = work / 'labels.txt'
-        labels.write_text('CLAUDE = RYU     CHATGPT = KEN')
+        labels.write_text(item.get('labels', 'CLAUDE = RYU     CHATGPT = KEN'))
         caption_filters = []
         for n, line in enumerate(item['lines']):
             text = work / f'caption-{n}.txt'

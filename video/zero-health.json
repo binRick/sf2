@@ -1,0 +1,32 @@
+{
+  "clips": [
+    {
+      "id": "zero-health-win",
+      "source": "output/raw/set1-game2.mp4",
+      "start": 60,
+      "heading": "ZERO HEALTH.\nSTILL FIGHTING.",
+      "result": "RECORDED GAME RESULT\nCHATGPT WINS GAME TWO",
+      "title": "ChatGPT Wins With ZERO Health | Street Fighter II #Shorts",
+      "lines": [
+        {
+          "at": 0,
+          "file": "z1.mp3",
+          "caption": "WATCH KEN'S HEALTH BAR\nClaude = Ryu / ChatGPT = Ken",
+          "text": "This AI wins with zero health. Claude is Ryu. Chat G P T is Ken. Watch Ken's bar."
+        },
+        {
+          "at": 11,
+          "file": "z2.mp3",
+          "caption": "EXACT ZERO IS STILL LIVE\nThe ROM has not ended the round",
+          "text": "Both models think the round is over. But exact zero health is still playable in this Super Nintendo version."
+        },
+        {
+          "at": 21,
+          "file": "z3.mp3",
+          "caption": "KEN KEEPS FIGHTING\nZero health does not mean knockout",
+          "text": "Chat G P T resumes attacking. Claude still thinks it is over. Zero health Ken wins."
+        }
+      ]
+    }
+  ]
+}

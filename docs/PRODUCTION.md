@@ -76,3 +76,18 @@ worker retains completed games and renders; an unfinished game requires explicit
 resume with the prepared operator profile. Raw videos are on mini under
 `~/sf2-sol-astra-20261206/output/raw/`. These are two exhibition games, not a
 replacement result for the paused finals or a general model ranking.
+
+`scripts/mix_exhibition.py` assembles the two full replays with narration over
+continuous gameplay, a character-swap explanation and a recorded-results tail.
+It checks that overlay encoding preserves every source frame, resets the complete
+video onto one PAL frame clock, and uses strict full decoding to reject timestamp
+errors. A separate pilot under mini's `smoke/` folder passed 2,648 frames, clean
+steady-gain audio checks and a 0.6 ms A/V duration difference. Pilot footage is
+never a source for the published exhibition. `mix_highlights.py` accepts per-cut
+`labels` for the Sol/Astra seat order.
+
+The additional `video/zero-health.json` Short comes from finals game two, a source
+not used by the first two Shorts. It explains the natural zero-health live state
+documented in `docs/RAM.md`. The 29.06-second cut passed speech checks, clean audio,
+full decoding, visual layout inspection and matching A/V durations. It awaits
+narrated review and a thumbnail choice under `renders/production/zero-health/`.
