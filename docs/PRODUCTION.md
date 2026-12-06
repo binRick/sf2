@@ -94,9 +94,19 @@ result. `video/sol-astra-clutch.json` curates that round without implying Sol wo
 the game. Highlights can specify an `end` as well as a `start`; the renderer trims
 before adding its result hold so later gameplay cannot leak into a round cut.
 A range pilot confirmed that the held frame stays unchanged after the chosen end.
+The 29.8-second clutch export passed strict decoding, 1,490 frames, matching A/V
+durations and clean, steady-gain final audio. One raw voice-tail detector flag was
+the approved slapback: correlation 0.974 at 120 ms and gain 0.083 versus the saved
+arena-35 effect's 0.0875. Its intentional echo was retained. The narrated preview
+was opened before upload. Richard delegated thumbnail choice on December 6.
+The uploaded Short is [Sol's nine-health round](https://youtu.be/HKWML2qHLPM);
+the runtime publication ledger records its verified schedule and Games playlist.
 
 The additional `video/zero-health.json` Short comes from finals game two, a source
 not used by the first two Shorts. It explains the natural zero-health live state
 documented in `docs/RAM.md`. The 29.06-second cut passed speech checks, clean audio,
-full decoding, visual layout inspection and matching A/V durations. It awaits
-narrated review and a thumbnail choice under `renders/production/zero-health/`.
+full decoding, visual layout inspection and matching A/V durations. After preview,
+Richard authorized upload and delegated thumbnail selection. It is uploaded as
+[ChatGPT wins with zero health](https://youtu.be/qbnu93CRGXI), with thumbnail A,
+Games playlist, and no issues in YouTube's initial checks. Its verified schedule
+is recorded under `renders/production/zero-health/publication.json`.
