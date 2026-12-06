@@ -114,12 +114,15 @@ def main():
             state = MatchState.load(cfg, match)
             if any(g['status']=='complete' and g['game_id'] not in done for g in state.games):
                 continue
-            if state.paused():
+            active = bool(a.match_pid and match_marker and process_marker(a.match_pid) == match_marker)
+            # The referee retains the previous paused match entry until the
+            # resumed game finishes. Its live process is authoritative meanwhile.
+            if state.paused() and not active:
                 status('match paused; no complete-match export', pause=state.paused())
                 return 2
             if state._plan_next() is None:
                 break
-            if a.match_pid and (not match_marker or process_marker(a.match_pid) != match_marker):
+            if a.match_pid and not active:
                 status('match process ended before completion; awaiting resume', match_pid=a.match_pid)
                 return 2
             status('waiting for completed games', rendered=sorted(done))
