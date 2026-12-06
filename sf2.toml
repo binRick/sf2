@@ -1,0 +1,42 @@
+[rom]
+path = "~/Downloads/Street Fighter II Turbo (V1.0) (E) [!].zip"
+sha1 = "a05554ed1c93911c47312107d95a7fdddc123ff3"
+
+[core]
+path = "cores/snes9x_libretro.dylib"
+sha1 = "47fae4d34f91098d202aefc4daa208e578ced86f"
+
+[rules]
+frames_per_decision = 12
+answer_timeout_s = 20
+down_after_failures = 10
+say_max_chars = 200
+
+[dirs]
+states = "states"              # where `referee boot` writes start states
+start_states = "states"        # the official start states the referee plays from (read only)
+tapes = "tapes"
+renders = "renders"
+shots = "/Users/Shared/sf2-shots"  # players' screenshots: <shots>/<match>/<game>/, readable by the player users
+
+[players.claude]
+ai = "CLAUDE"
+model = "claude-opus-5-5"
+effort = "low"
+dir = "players/claude"  # the approved finals entrant (P1 in set 1, P2 in set 2)
+run_as = ""
+
+[players.chatgpt]
+ai = "CHATGPT"
+model = "gpt-6.2-astra"
+effort = "low"
+dir = "players/chatgpt"  # the approved finals entrant (P2 in set 1, P1 in set 2)
+run_as = ""
+
+[screen]
+host = "127.0.0.1"
+port = 8778
+
+[video]
+width = 1920
+height = 1080

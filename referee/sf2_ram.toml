@@ -1,0 +1,46 @@
+# Street Fighter II Turbo (V1.0) (E) [!], headerless SHA-1 a05554ed1c93911c47312107d95a7fdddc123ff3.
+# Offsets into Snes9x's 128 KiB WRAM, little endian. Measured using scripted
+# walks, jumps, hits, KOs, timeouts and swapped Ryu/Ken starts. See docs/RAM.md.
+max_health = 176
+[p1_health]
+offset = 0x530
+width = 1
+[p2_health]
+offset = 0x730
+width = 1
+[p1_x]
+offset = 0x507
+width = 2
+[p2_x]
+offset = 0x707
+width = 2
+[p1_y]
+offset = 0x50a
+width = 2
+signed = true
+[p2_y]
+offset = 0x70a
+width = 2
+signed = true
+[p1_rounds]
+offset = 0x5d0
+width = 1
+[p2_rounds]
+offset = 0x7d0
+width = 1
+[p1_char]
+offset = 0x5d1
+width = 1
+map = { "0" = "ryu", "4" = "ken" }
+[p2_char]
+offset = 0x7d1
+width = 1
+map = { "0" = "ryu", "4" = "ken" }
+[timer]
+offset = 0x18f3
+width = 1
+encoding = "bcd"
+[round_state]
+offset = 0xc6
+width = 1
+map = { "6" = "intro", "8" = "intro", "10" = "live", "12" = "decided", "14" = "decided", "16" = "decided", "18" = "game_over" }
