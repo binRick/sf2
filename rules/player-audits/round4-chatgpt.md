@@ -1,0 +1,37 @@
+Original independent report. Paths refer to the retained local review snapshot; hashes identify its exact source. Later revisions supersede earlier approvals and blockers.
+
+**ChatGPT source approval is withheld on the round-four hashes below.** The reproduced round-three blockers are fixed. Two independently reproduced cases still change how the referee scores a decision. Both are visible in offline fixtures and can be fixed before final practice.
+
+### Source blockers
+
+| Finding | Reproduction and suggested fix |
+|---|---|
+| **1. An explicit authentication or rate-limit failure can become a late decision.** | I passed `turn.failed` with `{"type":"authentication_error","code":"invalid_token","status_code":401,"message":"401 Unauthorized"}`. The adapter emitted nothing. A terminal `{"type":"rate_limit_error","status_code":429}` also emitted nothing. Bare 401 and 429 controls produced `auth` and `usage_limit`. The classifier returns on the first unfamiliar code or type, before examining corroborating fields in the same record. Evaluate the code, type and HTTP status together. Preserve an unambiguous down cause while keeping an explicit unrelated terminal failure conclusive against incidental stderr. [Classifier](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:89) · [Audit requirement](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/rules/BRIEF-player-audit.md:18) |
+| **2. A nonzero launcher exit can discard an already completed first answer or turn it into a match pause.** | I supplied an `item.completed` answer with 11 HP frames followed by `turn.completed`. Exit zero forwarded all 11 frames for the referee to score as broken. With identical stdout, exit one and a local diagnostic produced silence. Exit one and `401 Unauthorized` on stderr produced `{"decision":7,"error":"auth"}`. The model had already answered in all three cases. Track successful turn completion and forward its retained first answer when identity checks pass and there is no authoritative failed-turn record. A subsequent launcher exit or stderr diagnostic must not replace that answer. [Exit handling](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:243) · [Broken-answer rule](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/rules/RULES.md:310) |
+
+### Findings that cleared
+
+- **First answer and frame preservation.** An empty, malformed or 11-frame first answer survived a later valid plan. Duplicate `frames` keys, including an escaped spelling, concatenated answers, `NaN`, `±Infinity` and numeric overflow produced broken replies preserving the original text. A valid mixed-button plan retained its frame order, button order and empty frames. [Answer collection](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:230) · [Reply encoding](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:257)
+- **Round-three failure precedence and cancellation.** Terminal `invalid_request_error` with HTTP 400 and `Invalid output schema` suppressed an incidental stderr `401 Unauthorized`. I reran the synchronized cancellation test covering repeated signals during launch and cleanup. I also exercised actual local fixture process groups. Both groups disappeared, including the case where the launcher had exited while its child still held the pipes. [Failure precedence](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:116) · [Group cleanup](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:164)
+- **Screenshot, facts, seats and resume.** Missing, signature-only and truncated PNG inputs made zero CLI calls. A decodable PNG passed its path through `--image` with the unchanged facts and fixed prompt. I found no situation-selected prose, heuristic button generator or opponent-data read in the match path. In a restart fixture, reissued decision 5 made a fresh call, and decision 6 saw only the replacement decision 5. The same path handled P1/Ryu and P2/Ken. [Input construction](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:188) · [Lifecycle](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:285)
+- **Route and tools.** The source pins ChatGPT subscription login, the OpenAI provider, `gpt-6.2-astra` and low effort. It explicitly disables tools, and the environment filter removed injected API-key and provider overrides. A reported model mismatch suppressed the move. Tool enforcement rests on the CLI configuration and catalog. A synthetic session advertising a nonempty tool list did not suppress the move. The earlier `tools=[]` probe inspected a CLI-built request through a loopback provider. [Route](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/route.py:19) · [Session checks](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/player.py:224) · [Probe](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/check_tools.py:28)
+
+### Exact reviewed ChatGPT hashes
+
+All 11 files in `players/chatgpt/` matched the manifest and their recorded modes. `run` was `0755` and passed the executable-access check. The SHA-256 of the supplied manifest was `9996186e3884b285a2c5ba3d77724e68ed9a3a65338be7d76cdcb3f1dea0b5d8`. [Manifest](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/MANIFEST.json) · [Modes](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/MODES.json)
+
+| File | SHA-256 |
+|---|---|
+| `player.py` | `a05da2b2faedec37b74f44f0786e3a07d800dd500b4c802bcd27707f10bd7d03` |
+| `run` | `2aff5025034188e728cca3b856f000d45c2fe8e9d80c368a7b5f5795d6078758` |
+| `route.py` | `ebf77234960597920848ac7b8937b4a3f4dc6dbae292c5050efca7492f26f991` |
+| `prompt.txt` | `48697fcc3e9a682ce46c083021c96a5b5ab4dbe2ef0e082eda654e0e30e64d07` |
+| `catalog.json` | `4667a6de48d4c7b6ea1d4ab5b8e00b36aecb3fba24f16200d74d3dc5bff2b309` |
+| `reply.schema.json` | `5e28ac6d21e018096b43d5727adaaeb4f7b335f76ca2c1d96822d715a8c173fc` |
+| `test_player.py` | `3d1b3f48a3cb94d981df366942fc7e70d3881418fe46b27d02ca2911cad0c13a` |
+| `check_decision.py` | `d0159572a677d40ed3da68191c3da4f4fb53ba5c54cecb509c40c7297e0ae764` |
+| `check_tools.py` | `421b31e5117053182618562fe162eb4d1599fa7c623e08ecc525e98c0ab6353a` |
+| `BUILD-REPORT.md` | `bd6ba576b7264e1bf7e125b3ae7b0279db353a4f47e90cf4f2ad09570b7d0da1` |
+| `.gitkeep` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+
+**Evidence boundary.** I reviewed the ChatGPT findings in all four supplied prior reports, including the round-two cases recounted in the round-three reports. I changed no files, ran no games or subscription calls, and inspected zero raw live-call transcripts or practice tapes. The 17-test pass is builder-reported. The operator’s genuine 6.071-second decision and 79- and 105-decision idle wins apply to earlier hashes. Genuine final-source calls, full practice and the freeze-hash recheck remain deployment verification after source repair and approval. [Build report](/Users/richardblundell/repos/sf2/renders/player-compliance/round4/players/chatgpt/BUILD-REPORT.md:3)

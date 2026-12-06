@@ -1,0 +1,38 @@
+Original independent report. Paths refer to the retained local review snapshot; hashes identify its exact source. Later revisions supersede earlier approvals and blockers.
+
+**Claude fix3 is source-approved for final practice. ChatGPT fix4 has one remaining source blocker. Neither player has finals approval.** I rechecked the substantive findings from rounds two through four, including the round-two cases recorded in the later reports.
+
+### ChatGPT blocker — a terminal schema failure can still pause the match
+
+I reproduced this through `decide()` using the ordinary Codex JSONL `turn.failed` event with a message-only error. The terminal message and the incidental 401 are both taken from the supplied regression fixtures. The result depends on whether the terminal message includes an HTTP status prefix.
+
+| Terminal `error.message` | Other CLI diagnostic | Actual output for decision 7 |
+|---|---|---|
+| `Invalid output schema` | None | No reply |
+| `Invalid output schema` | `401 Unauthorized` on stderr | `{"decision":7,"error":"auth"}` |
+| `Invalid output schema` | Earlier stdout `error` event with message `401 Unauthorized` | `{"decision":7,"error":"auth"}` |
+| `unexpected status 400 Bad Request: Invalid output schema` | Same earlier stdout error | No reply |
+
+The failed turn identifies a schema problem. Without the `400` prefix, `message_cause()` treats that explanation as an absence of evidence. `down_reason()` then accepts the weaker 401 and the adapter emits a match-pausing `auth` reply. The existing tests cover the structured-code and HTTP-prefixed forms. This reproduction uses supported event fields and requires no malformed model output. I verified the adapter behavior with fixtures and have no evidence that this sequence occurred in live practice. [Message classifier](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/player.py:106) · [Failure precedence](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/player.py:118) · [Protocol output](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/player.py:289) · [Existing regression](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/test_player.py:298)
+
+**Suggested fix:** Treat an explicit terminal output-schema rejection as a conclusive unrelated failure. Preserve diagnostic fallback for terminal records that genuinely give no cause. Add the two message-only regressions above and assert that decision 7 emits no down signal and the next decision can proceed.
+
+### Findings that cleared
+
+- **Claude.** In memory, I confirmed that an empty or malformed first text followed by a valid plan produced a broken reply. An 11-frame plan was never upgraded to 12. Duplicate keys, concatenated plans and nonfinite numbers stayed broken, while a legal `say` containing literal backticks preserved the exact frames and button order. A pre-init 429 reached `usage_limit`. Local file and upload limits did not. A known invalid-request failure suppressed an advisory rate-limit rejection. Wrong model and nonempty tool-list cases rejected the move. Five overlapping shutdown calls waited for a pending launch, signalled the published process group and prevented a later launch. [Stream handling](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/claude/player.py:565) · [Reply conversion](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/claude/player.py:291) · [Error classification](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/claude/player.py:710) · [Shutdown](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/claude/player.py:461)
+- **ChatGPT.** Both exact round-four blockers cleared. Corroborating auth and rate-limit fields produced the correct signals. A completed 11-frame first answer survived a later valid plan, launcher exit 1 and a 401 on stderr. I exercised the 24-case precedence matrix, duplicate and nonfinite answers, tool-event rejection and repeated cancellation during launch and cleanup. The remaining finding concerns a failed turn with an explicit textual cause. [Answer retention and forwarding](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/player.py:258) · [Cleanup](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/player.py:179) · [Matrix](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/test_player.py:378)
+- **Both match paths.** I found fixed prompts, current screenshots and plain facts, designated subscription CLIs at low effort, and explicit tool disabling. I found no heuristic button selection, situation-selected tactical prose, retry for a better answer or match-path access to opponent material. Both seats use the same decision path. Claude filters voided history on an attempt change and retains replacement turns. ChatGPT starts the resumed process with empty in-memory history. [Claude inputs](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/claude/player.py:438) · [Claude retention](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/claude/player.py:761) · [ChatGPT inputs](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/player.py:218) · [ChatGPT route](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/route.py:19)
+
+### Reviewed hashes and live evidence
+
+All **34 manifest entries** and **26 recorded modes** matched on disk. The inventory matched, and both `run` files were **0755** and passed the executable-access check in this snapshot. [Manifest](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/MANIFEST.json) · [Modes](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/MODES.json)
+
+| File | Verified SHA-256 |
+|---|---|
+| `MANIFEST.json` | `9877a8a9e399d028611ae10611bdf85f62e08efb2c95da7af5c2e4f543ad9c27` |
+| `players/claude/player.py` | `24278fe3bbce1aa27c4d5c153d3c5a0c6f663462c81ebff72f7d0df37b9a569b` |
+| `players/chatgpt/player.py` | `0441ffcbdddc010b77de39b5736386ad4aa514a75f9f4154ab0a210744681670` |
+
+The latest Claude report records **232 passing tests** and **one genuine decision on fix3**. It returned 12 frames in **2.56 seconds**, with the designated model, empty tools, subscription checks and a clean `bye`. The latest ChatGPT report records **23 passing tests** and **zero genuine calls or games on fix4**. The earlier practice wins belong to older hashes. The supplied ChatGPT tool probe inspected a CLI-built request through a loopback provider. [Claude practice log](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/claude/PRACTICE-LOG.md:116) · [ChatGPT build report](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/BUILD-REPORT.md:3) · [Probe implementation](/Users/richardblundell/repos/sf2/renders/player-compliance/round5/players/chatgpt/check_tools.py:28)
+
+I changed no files, ran no games or subscription calls, and inspected no raw live-call transcripts or practice tapes. **Claude can proceed to the operator’s final-source practice. ChatGPT needs a focused re-review of the terminal-message fix before its final practice.** Freeze verification of the deployed hashes and launcher modes remains pending for both.

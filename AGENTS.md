@@ -22,8 +22,9 @@ The voice model runs on this Mac as its skill requires; heavy final video encodi
 Keep generated voice clips and signatures under ignored `renders/` production directories.
 Let Richard hear the narrated preview before uploading, as the voice skill specifies.
 
-The current `renders/demo.mp4` is an unnarrated dummy-game validation clip. The AI players,
-independent rules audit, narrated match videos and Shorts remain the production stages ahead.
+The current `renders/demo.mp4` is an unnarrated dummy-game validation clip. The referee is independently approved and tested, and both players are built and source-reviewed.
+Final-source practice, deployed freeze checks, finals, narrated match videos and Shorts remain ahead.
+The MK intro voice preview is under `renders/production/voice/`; no match outcome has been narrated.
 
 ## Independent agents and isolation
 
