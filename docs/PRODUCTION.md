@@ -1,0 +1,28 @@
+# Finals export worker
+
+The referee runs locally under the private operator profile. Gameplay models run only as their designated SF2 accounts. The export worker never sends inputs, changes tapes, resumes a paused match, or publishes anything.
+
+Run from the repository after the approved referee, native-account players, final-source practice and freeze checks pass:
+
+```sh
+uv run python -u scripts/production_watch.py \
+  --match renders/operator/tapes/finals-20261206 \
+  --match-pid CURRENT_REFEREE_PID
+```
+
+The worker stages the approved referee/replay source on `mini`, verifies the core and ROM, and waits for completed games. Each completed tape is copied privately, replay-verified frame by frame, and rendered through the broadcast page at the core's PAL rate. Raw renders stay on mini under `~/sf2-production-20261206/output/raw/`.
+
+The current mini configuration uses the verified ROM, core and start states under `/tmp/sf2-validation-20261205/`. The cached local speech-check model is under `/tmp/sf2-production-cache/whisper-small-mlx/`. Doctor checks refuse missing or mismatched game assets. The SSH destination is private, mode 0700.
+
+When the match is complete, the recorded set results determine the winner. The saved MK announcer tool generates the winner line on this Mac, with arena 35. It never runs Qwen on mini. Mini transcribes that line locally, then assembles:
+
+- `sf2-ai-fight.mp4`: a 1920×1080 narrated introduction, every completed game in order, and the recorded winner.
+- One `*-short.mp4` per game: a 1080×1920 crop retaining the complete game viewport, explicit AI/character labels and the recorded game outcome, with the MK Shorts introduction.
+
+Every audio edge is faded. Reverb tails are retained. Game transitions fade to silence where no overlapping audio exists. Loudness uses one measured fixed gain, not a gain-riding normalizer. The final exports must pass audio checks, exact frame counts, dimensions, A/V duration checks and full decoding. A human visual/listening review is still required before upload.
+
+The synthetic end-to-end pilot passed landscape and vertical exports, steady-gain and click checks, exact frame counts, A/V duration differences below one millisecond, full decoding and a portrait-layout spot-check. Synthetic footage is only in mini's separate `smoke/` folder and is never used in match exports.
+
+Watch `renders/production/STATUS.json` and `renders/production/worker.log`. A lock prevents duplicate workers. A paused match or an unexpectedly ended referee stops the worker without inventing a result. Resume the referee explicitly, then restart the worker with its new PID; already-rendered games are retained. If the laptop lacks room for finished files, the worker leaves them on mini and records their location instead of filling the disk. Otherwise it copies checked exports into `renders/production/final/`.
+
+The worker's final status says that exports await human visual/listening review. It does not upload, schedule, send messages or alter account settings.
