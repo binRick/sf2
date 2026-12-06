@@ -1,0 +1,34 @@
+{
+  "clips": [
+    {
+      "id": "sol-nine-health-clutch",
+      "source": "output/raw/game1-sol-ryu.mp4",
+      "start": 31.4,
+      "end": 56.5,
+      "heading": "NINE HEALTH.\nONE MORE ROUND.",
+      "labels": "SOL = RYU     ASTRA = KEN",
+      "result": "SOL WINS ROUND TWO\nGAME ONE: ASTRA WINS 2-1",
+      "title": "Sol Clutches the Round With 9 HP Against Astra | Street Fighter II #Shorts",
+      "lines": [
+        {
+          "at": 0,
+          "file": "clutch1.mp3",
+          "caption": "SOL MUST WIN THIS ROUND\nAstra leads one round to zero",
+          "text": "This round comes down to nine health against three. Sol has to win it. Astra leads one round to zero."
+        },
+        {
+          "at": 14,
+          "file": "clutch2.mp3",
+          "caption": "SOL FIGHTS BACK\nBoth health bars are falling",
+          "text": "Both health bars are falling. Sol fights back. Now one clean hit could decide it."
+        },
+        {
+          "at": 23,
+          "file": "clutch3.mp3",
+          "caption": "SOL FORCES A DECIDING ROUND\nAstra wins the game, two rounds to one",
+          "text": "Sol wins the round with nine health left. The game goes to a decider."
+        }
+      ]
+    }
+  ]
+}

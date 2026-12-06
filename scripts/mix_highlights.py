@@ -26,7 +26,10 @@ def main():
         work.mkdir(exist_ok=True)
         source = Path(item['source'])
         start = item['start']
-        stop = duration(source)
+        source_duration = duration(source)
+        stop = item.get('end', source_duration)
+        if not 0 <= start < stop <= source_duration:
+            raise ValueError('Highlight range is outside its verified source')
         spoken = [(line['at'], voice(root / 'voice' / line['file'])) for line in item['lines']]
         speech_end = max(at + len(samples) / SR for at, samples in spoken)
         length = math.ceil(max(stop - start + 3, speech_end + 1.8) * 50) / 50
@@ -46,7 +49,7 @@ def main():
         result = work / 'result.txt'
         result.write_text(item['result'])
         vf = (
-            '[0:v]split=2[bg][game];'
+            f'[0:v]trim=duration={live},setpts=PTS-STARTPTS,split=2[bg][game];'
             '[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,'
             'gblur=sigma=32,eq=brightness=-0.28[back];'
             '[game]crop=992:822:464:88,scale=1080:896:flags=neighbor[front];'
@@ -64,7 +67,7 @@ def main():
             f'tpad=stop_mode=clone:stop_duration={length-live},fps=50[v]')
         # Apply the result overlay after tpad so its clock also advances on the held final frame.
         pad = f'tpad=stop_mode=clone:stop_duration={length-live},'
-        vf = vf.replace('[0:v]split', '[0:v]' + pad + 'split')
+        vf = vf.replace('setpts=PTS-STARTPTS,split', 'setpts=PTS-STARTPTS,' + pad + 'split')
         vf = vf.replace(',' + pad + 'fps=50[v]', ',fps=50[v]')
         silent = work / 'silent.mp4'
         run(['ffmpeg', '-v', 'error', '-y', '-ss', str(start), '-i', str(source), '-t', str(length),
@@ -72,7 +75,7 @@ def main():
              '-crf', '20', '-pix_fmt', 'yuv420p', '-video_track_timescale', '60000', str(silent)])
         length = duration(silent)
         # Keep the recorded SF music/effects; smooth fixed duck envelopes under each spoken clip.
-        bed = fit(edges(audio(source)[round(start*SR):]), length) * .55
+        bed = fit(edges(audio(source)[round(start*SR):round(stop*SR)]), length) * .55
         duck = np.ones(len(bed), dtype=np.float32)
         for at, samples in spoken:
             a, b = round(at*SR), min(len(bed), round(at*SR)+len(samples))

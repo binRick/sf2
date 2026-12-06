@@ -86,6 +86,15 @@ steady-gain audio checks and a 0.6 ms A/V duration difference. Pilot footage is
 never a source for the published exhibition. `mix_highlights.py` accepts per-cut
 `labels` for the Sol/Astra seat order.
 
+Game one completed with Astra (Ken) winning 2–1 over Sol (Ryu). Both models made
+222 valid, on-time decisions; mini verified all 4,382 replay frames. Sol's
+round-two win ended with nine health after a nine-versus-three exchange. The
+isolated reconstruction of that round's final decision confirms the nine-health
+result. `video/sol-astra-clutch.json` curates that round without implying Sol won
+the game. Highlights can specify an `end` as well as a `start`; the renderer trims
+before adding its result hold so later gameplay cannot leak into a round cut.
+A range pilot confirmed that the held frame stays unchanged after the chosen end.
+
 The additional `video/zero-health.json` Short comes from finals game two, a source
 not used by the first two Shorts. It explains the natural zero-health live state
 documented in `docs/RAM.md`. The 29.06-second cut passed speech checks, clean audio,
