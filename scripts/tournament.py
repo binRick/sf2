@@ -121,6 +121,13 @@ def profile(f):
         if hashlib.sha256((dest/n).read_bytes()).hexdigest()!=h:raise RuntimeError('Referee source changed '+n)
     return dest
 
+def warm(ident,user):
+    # Empty-prompt load only, outside the decision deadline. No game observations or strategy.
+    status('loading model before timed play',model=MODELS[ident]['model'])
+    payload={'model':MODELS[ident]['model'],'stream':False,'keep_alive':'30m','options':{'num_ctx':2048}}
+    code='import urllib.request,json; req=urllib.request.Request('+repr(ROSTER['endpoint']+'/api/generate')+',data='+repr(json.dumps(payload).encode())+',headers={"Content-Type":"application/json"}); r=urllib.request.urlopen(req,timeout=1800); print(r.status); r.close()'
+    if native(user,code).strip()!=b'200':raise RuntimeError('Model preload failed '+ident)
+
 async def preflight():
     from referee.config import load_config
     from referee.emulator import Emulator
@@ -133,6 +140,8 @@ async def preflight():
     installed={m['name']:m for m in tags}
     missing=[m['model'] for m in MODELS.values() if m['model'] not in installed]
     if missing:raise RuntimeError('Missing models: '+', '.join(missing))
+    with urllib.request.urlopen(ROSTER['endpoint']+'/api/version') as r:engine=json.load(r)
+    write(WORK/'inference-provenance.json',dict(engine=engine,model_store=str(SSD/'models'),observation=ROSTER['observation']))
     results=[]
     ids=list(MODELS)
     for a,b in zip(ids[::2],ids[1::2]):
@@ -143,6 +152,7 @@ async def preflight():
             while not accepts_input(facts.phase):emu.step([],[]);facts=read_facts(emu.ram())
             shot=Path('/Users/Shared/sf2-shots/tournament-preflight.png');shot.write_bytes(emu.frame_png())
         finally:emu.close()
+        for ident,user in zip([a,b],ACCOUNTS):warm(ident,user)
         players=[]
         try:
             for key,side,char in [('claude','P1','ryu'),('chatgpt','P2','ken')]:
@@ -152,7 +162,7 @@ async def preflight():
             answers=await asyncio.gather(*(p.ask(protocol.decide(1,'preflight',1,1,1,side,char,shot,facts),60) for p,side,char,info in players))
             for (p,side,char,info),answer in zip(players,answers):
                 result=dict(model=info.model,status=answer.status,seconds=answer.seconds,error=answer.error,digest=installed[info.model]['digest'])
-                results.append(result);print(json.dumps(result),flush=True)
+                results.append(result);write(WORK/'preflight.json',results);print(json.dumps(result),flush=True)
                 if answer.status!='ok':raise RuntimeError('Model preflight failed '+info.model)
         finally:
             for p,*_ in players:await p.stop()
@@ -195,6 +205,7 @@ def play(f):
     if result.exists() and json.loads(result.read_text())['status']=='complete':pass
     elif (match/'match.json').exists():raise RuntimeError('Paused game requires explicit reviewed resume: '+str(match))
     else:
+        for ident,user in zip([f['p1'],f['p2']],ACCOUNTS):warm(ident,user)
         status('recording',fixture=f)
         with (WORK/'logs'/(f['id']+'.log')).open('ab') as log:
             p=subprocess.Popen([str(ROOT/'.venv/bin/python'),'-u','-m','referee','practice',

@@ -68,3 +68,15 @@ frame timing, continuous picture coverage and the encoded preview before upload.
 Audience-facing narration, captions, titles, descriptions and thumbnails must not
 mention Mac or mini. Infrastructure details remain in internal production notes.
 No winner narration is written before its result is recorded and replay-verified.
+
+### Preflight resource correction
+
+Initial paired practice found a GPU out-of-memory failure while other jobs held
+most inference memory on the rendering host. No official game had begun. The
+inference service now runs on the controller's larger memory pool, reading the
+same dedicated SSD model store over SMB; the remote service continues downloads.
+The endpoint remains loopback 11438, without an SSH forward. Models are preloaded
+by their assigned SF2 accounts before timed decisions, with no game observation
+or generated strategy in the load request. All entrants receive the same final
+setup and a fresh full-field preflight. Engine version and installed digests are
+recorded. Slow initial weight loading is not counted as a model's decision time.
