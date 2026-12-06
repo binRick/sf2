@@ -26,3 +26,26 @@ The synthetic end-to-end pilot passed landscape and vertical exports, steady-gai
 Watch `renders/production/STATUS.json` and `renders/production/worker.log`. A lock prevents duplicate workers. A paused match or an unexpectedly ended referee stops the worker without inventing a result. During a resume, the old paused entry remains until the game finishes; the worker follows the supplied live referee PID rather than treating that stale entry as a new pause. Resume the referee explicitly, then restart the worker with its new PID; already-rendered games are retained. If the laptop lacks room for finished files, the worker leaves them on mini and records their location instead of filling the disk. Otherwise it copies checked exports into `renders/production/final/`.
 
 The worker's final status says that exports await human visual/listening review. It does not upload, schedule, send messages or alter account settings.
+
+## Curated Shorts before the match ends
+
+`video/highlights.json` defines two distinct set-one highlights, their source offsets,
+timed narration, captions and recorded game results. It does not declare a match winner.
+The generated clips and voice job live under ignored `renders/production/highlights/`.
+Generate the saved MK voice on this Mac; stage the manifest, voice clips,
+`scripts/mix_highlights.py` and `scripts/mix_production.py` on mini. From mini's
+production directory, run:
+
+```sh
+PATH=/opt/homebrew/bin:/usr/bin:/bin uv run --python 3.12 --with numpy --with soundfile \
+  python mix_highlights.py highlights/manifest.json
+```
+
+The renderer retains the full gameplay viewport and recorded game music/effects,
+ducks the bed smoothly under narration, preserves speech reverb tails, and uses a
+fixed measured master gain. It holds the final replay frame while displaying the
+recorded result. Review speech transcripts, run the voice-tail and final audio
+checks, verify A/V durations, and inspect each encoded cut before publication.
+The two initial exports passed full decoding, 1080×1920 dimensions, 50 fps,
+matching A/V durations and clean audio checks. Narrated review and thumbnail
+selection are still required before upload.

@@ -1,0 +1,60 @@
+{
+  "clips": [
+    {
+      "id": "almost-stolen",
+      "source": "output/raw/set1-game1.mp4",
+      "start": 71.5,
+      "heading": "CLAUDE ALMOST\nSTEALS IT",
+      "result": "RECORDED GAME RESULT\nCHATGPT WINS GAME ONE",
+      "title": "Claude Almost Steals It From ChatGPT | Street Fighter II #Shorts",
+      "lines": [
+        {
+          "at": 0,
+          "file": "g1a.mp3",
+          "caption": "DECIDING ROUND\nWatch the health bars",
+          "text": "Claude almost steals this round. Ryu is Claude. Ken is Chat G P T. Watch the health bars."
+        },
+        {
+          "at": 11,
+          "file": "g1b.mp3",
+          "caption": "CLAUDE FIGHTS BACK\nCan Ryu finish Ken?",
+          "text": "Claude fights back until Ken has just twelve health left. One clean hit could change the game."
+        },
+        {
+          "at": 24,
+          "file": "g1c.mp3",
+          "caption": "KEN JUMPS THE FIREBALL\nThe opening game goes to ChatGPT",
+          "text": "But Ken jumps the fireball. Chat G P T takes the opening game, two rounds to one."
+        }
+      ]
+    },
+    {
+      "id": "throw-showdown",
+      "source": "output/raw/set1-game3.mp4",
+      "start": 80.5,
+      "heading": "BOTH AIs\nWANT THE THROW",
+      "result": "RECORDED GAME RESULT\nCHATGPT WINS GAME THREE",
+      "title": "Both AIs Go for the Throw. Who Gets It? | Street Fighter II #Shorts",
+      "lines": [
+        {
+          "at": 0,
+          "file": "g3a.mp3",
+          "caption": "CLAUDE vs CHATGPT\nGame three, deciding round",
+          "text": "Both AIs want the finishing blow. Claude is Ryu. Chat G P T is Ken. The deciding round is close."
+        },
+        {
+          "at": 15,
+          "file": "g3b.mp3",
+          "caption": "BOTH HEALTH BARS FALL\nOne clean hit could settle it",
+          "text": "Ryu is down to twenty two health. Then Ken falls to fourteen. Now either one can lose."
+        },
+        {
+          "at": 23,
+          "file": "g3c.mp3",
+          "caption": "BOTH PLAN A THROW\nKEN GETS THE GRAB",
+          "text": "Both plan a throw. Ken gets the grab. Chat G P T wins game three, and sweeps the first set."
+        }
+      ]
+    }
+  ]
+}
