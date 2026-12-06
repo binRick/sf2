@@ -121,7 +121,8 @@ def _applied(a: Answer, n_frames: int) -> list[list[str]]:
 def _meta(spec: GameSpec, cfg: Config, emu: Emulator) -> dict:
     def seat(s: Seat) -> dict:
         info = cfg.players.get(s.player)
-        return {"player": s.player, "spec": s.spec, "character": s.character,
+        return {"player": s.player, "ai": info.ai if info else s.player,
+                "spec": s.spec, "character": s.character,
                 "model": info.model if info else None, "effort": info.effort if info else None}
 
     return {

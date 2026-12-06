@@ -49,3 +49,30 @@ checks, verify A/V durations, and inspect each encoded cut before publication.
 The two initial exports passed full decoding, 1080×1920 dimensions, 50 fps,
 matching A/V durations and clean audio checks. Narrated review and thumbnail
 selection are still required before upload.
+
+## Sol versus Astra exhibition
+
+The Claude finals are preserved at `renders/operator/tapes/finals-20261206` while
+Claude's subscription is unavailable. The separate exhibition uses GPT-6.2 Sol
+and GPT-6.2 Astra, both low effort, the same reviewed transport adapter, and the
+same new prompt in `video/exhibition-prompt.txt`. It does not use either finals
+player's private history. Each model runs under a distinct SF2 account, with a
+separate CLI profile. Internal `claude`/`chatgpt` account bindings remain for the
+referee's isolation checks; recorded `ai` labels and model IDs identify SOL and
+ASTRA in the live screen and replay. Legacy tapes retain their previous labels.
+
+`scripts/prepare_exhibition.py` stages the profile and hashes its source under
+`renders/exhibitions/sol-astra-20261206/`. It refuses to restage a used recording
+profile. Native-account transport tests and offline outgoing-request inspection
+must pass, then `scripts/check_exhibition.py` checks one genuine screenshot and
+facts decision from each model within the twenty-second deadline.
+
+`scripts/record_exhibition.py` records one game per seat order, keeping Ryu on P1
+and Ken on P2. It sends completed tapes to mini for frame-by-frame verification
+and broadcast rendering while the next game runs. It stops on a player outage;
+it never substitutes an idle player or fabricates a result. Status, live screen
+URLs, process IDs and logs stay under the exhibition directory. Restarting the
+worker retains completed games and renders; an unfinished game requires explicit
+resume with the prepared operator profile. Raw videos are on mini under
+`~/sf2-sol-astra-20261206/output/raw/`. These are two exhibition games, not a
+replacement result for the paused finals or a general model ranking.

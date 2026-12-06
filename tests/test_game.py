@@ -139,7 +139,7 @@ def test_meta(completed_game, cfg):
     assert (meta["game_id"], meta["set_no"], meta["game_no"], meta["header_label"]) == ("test-game", 1, 1, "TEST")
     assert meta["score"] == [0, 0] and meta["frames_per_decision"] == cfg.frames_per_decision
     assert meta["answer_timeout_s"] == cfg.answer_timeout_s and 50 < meta["fps"] < 51 and meta["sample_rate"] > 32000
-    assert meta["seats"]["P1"] == {"player": "dummy-p1", "spec": "dummy:random:1", "character": "ryu",
+    assert meta["seats"]["P1"] == {"player": "dummy-p1", "ai": "dummy-p1", "spec": "dummy:random:1", "character": "ryu",
                                    "model": None, "effort": None}
     assert meta["seats"]["P2"]["spec"] == "dummy:idle" and isinstance(meta["started_wall"], int)
 

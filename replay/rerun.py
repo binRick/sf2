@@ -48,7 +48,7 @@ def _model(reader: TapeReader, cfg: Config, records: list[dict]) -> ScreenModel:
 
     def seat(side: str) -> SeatInfo:
         s = meta["seats"][side]
-        return SeatInfo(ai=s["player"], model=s.get("model") or "", effort=s.get("effort") or "", side=side,
+        return SeatInfo(ai=s.get("ai", s["player"]), model=s.get("model") or "", effort=s.get("effort") or "", side=side,
                         character=s["character"])
 
     return ScreenModel(meta["header_label"], tuple(meta["score"]), seat("P1"), seat("P2"), meta["fps"], "replay",
