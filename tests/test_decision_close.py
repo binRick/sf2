@@ -442,5 +442,35 @@ def test_pause_snapshot_includes_queued_eof_but_excludes_later_cleanup(cfg,tmp_p
     result=g._pause('stuck',None)
     assert result.paused_player==early
     pause=TapeReader(tmp_path)._raw_records()[-1]
+    assert pause['at_decision'] == g.d
     assert g.players[early].down_at <= pause['observed_at']
     assert g.players[late].down_at is None or g.players[late].down_at > pause['observed_at']
+
+@pytest.mark.parametrize('lost', ['P1','P2'])
+async def test_explicit_down_classification_across_diagnostic_grace(cfg,tmp_path,monkeypatch,lost):
+    import threading
+    from referee import player as player_mod
+    other='P2' if lost=='P1' else 'P1'
+    received,release=threading.Event(),threading.Event()
+    classify=player_mod._classify
+    def delayed(raw,*,overlong):
+        if threading.current_thread().name==other+'-out' and not received.is_set():
+            received.set()
+            release.wait(3)
+        return classify(raw,overlong=overlong)
+    monkeypatch.setattr(player_mod,'_classify',delayed)
+    first=player(before=.03,reply="(__import__('os').close(1), __import__('time').sleep(30))")
+    second=player(before=.12,reply="json.dumps({'decision':n,'error':'auth'})")
+    g=await game(cfg,tmp_path,first if lost=='P1' else second,first if lost=='P2' else second)
+    try:
+        task=asyncio.create_task(g._ask_both(messages()))
+        assert await asyncio.to_thread(received.wait,1)
+        await asyncio.sleep(.45)
+        assert not task.done()
+        release.set()
+        answers,down=await asyncio.wait_for(task,2)
+        assert set(down)=={'P1','P2'}
+        assert answers[other].error=='auth'
+    finally:
+        release.set()
+        await stop(g)

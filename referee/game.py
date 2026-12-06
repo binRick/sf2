@@ -359,6 +359,14 @@ class _Game:
                         return answers, {}  # every down came after the close: the decision stands
                     reasons = {}
                     while True:
+                        # Settle first replies through a fixed cutoff while asks
+                        # still exist, including explicit down signals.
+                        pause_cutoff = time.monotonic()
+                        for side in SIDES:
+                            if side not in answers:
+                                answer = await self._settle(side, tasks[side], pause_cutoff)
+                                if answer is not None:
+                                    answers[side] = answer
                         for p in self.players.values():
                             p.sync()
                         answers.update({s: t.result() for s, t in tasks.items() if t.done() and not t.cancelled()})
@@ -508,6 +516,8 @@ class _Game:
                 down.add(side)
                 reason += f"; {side} down: {process.down_description()}"
         player = ",".join(s for s in SIDES if s in down) or None
+        if down:
+            detail.setdefault("at_decision", self.d)
         self.tape.append({"type": "pause", "reason": reason, "player": player, "observed_at": observed_at, **detail})
         return GameResult(self.spec.game_id, "paused", None, list(self.rounds.won), self.d, reason, player)
 

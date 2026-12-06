@@ -94,3 +94,6 @@ Corrections staged for the next review:
 - The final pause snapshot records a monotonic observed_at boundary and drains all observations through it
   before writing the down-player list. Later cleanup shutdowns are not new pause causes. Process status checked
   by sync is recorded as an observation immediately. The snapshot boundary is documented in the shared rules.
+
+
+Round five: Claude approved with low-severity caveats; ChatGPT withheld approval for explicit down signals lost during pause settlement and missing resume boundary on frame-cap pauses. Follow-up settles eligible first answers before cancelling asks and always records the resume decision when a pause names a down seat. Verification pending.
