@@ -1,0 +1,10 @@
+#!/bin/bash
+# SF2 player entry point (the referee runs ./run in this folder).
+# The finals launcher sources ~/.sf2-env (PATH and the account's Claude Code login) before starting us; the practice
+# runner does not, so load it here when the login is not already in the environment.
+cd "$(dirname "$0")" || exit 1
+if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -f "$HOME/.sf2-env" ]; then
+  . "$HOME/.sf2-env"
+fi
+export PYTHONUNBUFFERED=1
+exec uv run --quiet --no-project --python ">=3.12" python -X utf8 player.py

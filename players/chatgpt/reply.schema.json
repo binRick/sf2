@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "frames": {
+      "type": "array", "minItems": 12, "maxItems": 12,
+      "items": {"type": "array", "items": {"type": "string", "enum": ["up", "down", "left", "right", "LP", "MP", "HP", "LK", "MK", "HK"]}}
+    },
+    "say": {"type": "string"}
+  },
+  "required": ["frames", "say"],
+  "additionalProperties": false
+}
