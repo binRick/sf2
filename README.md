@@ -11,7 +11,8 @@ records inputs, replies, timings, states and frame hashes for deterministic repl
 
 The screenshot shows seeded random players. AI players and finals results have not been created yet.
 The arena, both character orders, recording, resume, live screen and replay are implemented.
-The SF2-specific rulebook is ready for an independent audit; this project inherits no MK sign-offs.
+Independent referee audits are in progress; [reports and corrections](rules/audits/RESOLUTION.md) are recorded.
+This project inherits no MK sign-offs. Player builds await the dedicated SF2 account setup.
 
 Narrated videos and Shorts use Richard’s approved **MK announcer voice, arena 35**.
 The saved voice and production instructions are pinned in [AGENTS.md](AGENTS.md).

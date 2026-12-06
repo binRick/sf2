@@ -51,3 +51,26 @@ Corrections staged for the next review:
 - Nonblocking observations: exact per-button damage checks catch swapped punches/kicks; KO/draw paths include
   both leading seats; the rules distinguish the observed trailing-only draw credit; mid-match screenshot
   validation errors produce a clean refusal instead of a traceback.
+
+## Third review
+
+Claude again signed off the source at `581e6b4` (static review). ChatGPT withheld sign-off after reproducing
+three further callback-order/boundary cases, while confirming the missed-deadline classification fix.
+The complete Python suite on `581e6b4` passed all 361 tests on mini.
+
+Corrections staged for the next review:
+
+- Down observations retain the minimum timestamp and the cause associated with it, regardless of whether an
+  exit callback or an earlier queued EOF is processed first. Diagnostic exit codes do not erase that cause.
+  A regression reverses callback order and seat order around an EOF preceding the other seat's reply.
+- Reader catch-up has no wall-clock cutoff. It waits for the finite classification of the bounded chunk
+  already received through the cutoff time. Delayed-reader regressions now hold parsing beyond five seconds
+  in both seats; a referee-side scheduling delay cannot convert a timely reply into a forfeit.
+- Pause/scoring disconnect checks drain each reader's observations and rescan after awaiting diagnostic reasons.
+  The combined tenth-failure regression now also closes real stdout on frame six, verifies EOF is queued before
+  frame seven, completes all twelve frames, and reconstructs resume with both counters reset, in either seat.
+- Clean configuration refusals catch dedicated exception types; unrelated ValueError bugs retain tracebacks.
+
+Known nonblocking display limitation: the live fight-time clock currently restarts after a resume, while the
+replayed video retains cumulative game time. Input tapes, scoring and playback rate are unaffected. This is
+recorded for a later broadcast-only correction rather than changing game metadata during the timing audit.

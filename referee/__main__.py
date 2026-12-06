@@ -92,11 +92,13 @@ def _report(state, match_dir: Path, screen_flag: bool) -> int:
 def _run(coro_fn, cfg, match_dir: Path, screen, *args) -> int:
     import asyncio
 
-    from referee.player import StalePlayerError
+    from referee.player import PlayerAccountError, StalePlayerError
+    from referee.match import EntrantError, ShotsRootError
+    from referee.tape import ScreenshotPathError
 
     try:
         state = asyncio.run(coro_fn(cfg, match_dir, *args, screen))
-    except (StalePlayerError, ValueError) as e:
+    except (StalePlayerError, PlayerAccountError, EntrantError, ShotsRootError, ScreenshotPathError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 1
     finally:

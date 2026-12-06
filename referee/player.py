@@ -42,7 +42,6 @@ WRITE_TIMEOUT_S = 5.0  # a notify() that can't get into the pipe in this time is
 STOP_WAIT_S = 2.0  # stop(): grace after bye, then after SIGTERM to the group, before SIGKILL
 EXIT_POLL_S = 0.05  # how often the player's exit status is checked
 PIPE_WAIT_S = 2.0  # stop(): how long the pipe readers get to finish once the group is dead
-READER_SYNC_MAX_S = 5.0  # longest wait at a deadline for the reader thread to finish lines received in time
 REASON_SETTLE_S = 0.3  # a down answer waits this long for an exit code to name the reason (it is down already)
 CLEANUP_TIMEOUT_S = 10.0
 SELECT_S = 0.2
@@ -58,6 +57,10 @@ class PlayerDown(Exception):
     def __init__(self, reason: str):
         super().__init__(reason)
         self.reason = reason
+
+
+class PlayerAccountError(ValueError):
+    """A configuration tried to use an account outside its assigned SF2 identity."""
 
 
 @dataclass
@@ -78,7 +81,7 @@ SF2_USERS = {"claude": "sf2claude", "chatgpt": "sf2chatgpt"}
 
 def require_sf2_user(user: str) -> None:
     if user not in SF2_USERS.values():
-        raise ValueError(f"refusing non-SF2 player account {user!r}; use sf2claude or sf2chatgpt")
+        raise PlayerAccountError(f"refusing non-SF2 player account {user!r}; use sf2claude or sf2chatgpt")
 
 
 def _is_int(v) -> bool:
@@ -269,7 +272,7 @@ def player_command(spec: str, cfg: Config) -> tuple[list[str], Path]:
 def player_run_as(spec: str, cfg: Config) -> str | None:
     found = configured_player(spec, cfg)
     if found and found[1].run_as and found[1].run_as != SF2_USERS.get(found[0]):
-        raise ValueError(f"[players.{found[0]}] run_as must be {SF2_USERS.get(found[0])!r}")
+        raise PlayerAccountError(f"[players.{found[0]}] run_as must be {SF2_USERS.get(found[0])!r}")
     return found[1].run_as if found else None
 
 
@@ -351,6 +354,7 @@ class PlayerProcess:
         self._stopped = False
         self._deadline: float | None = None  # monotonic deadline of the decision being asked, while it is asked
         self.down_at: float | None = None  # monotonic time the player went down (exit seen, stdout closed, write failed)
+        self.down_cause: str | None = None
         self.down_event = asyncio.Event()  # set when down_at is
 
     @property
@@ -375,9 +379,10 @@ class PlayerProcess:
         """Wait until the reader thread has handed over everything it received up to the monotonic time until."""
         await self._reader_caught_up(until)
 
-    def _mark_down(self, at: float) -> None:
-        if self.down_at is None:
+    def _mark_down(self, at: float, cause: str | None = None) -> None:
+        if self.down_at is None or at < self.down_at:
             self.down_at = at
+            self.down_cause = cause
             self.down_event.set()
 
     async def down_reason(self) -> str:
@@ -388,7 +393,10 @@ class PlayerProcess:
                 await asyncio.wait_for(self._exited(), REASON_SETTLE_S)
             except TimeoutError:
                 pass
-        return self.exit_reason or "exit"
+        reason = self.exit_reason or "exit"
+        if self.down_cause and self.down_cause != reason:
+            reason += f" (first observed: {self.down_cause})"
+        return reason
 
     @property
     def exit_reason(self) -> str | None:
@@ -485,8 +493,10 @@ class PlayerProcess:
     async def _reader_caught_up(self, deadline: float) -> None:
         """At the deadline: wait until the reader thread has handed over every line it received by the deadline (it
         stamps a chunk on receipt and parses it after), so an answer whose LF came in time is never judged late."""
-        give_up = time.monotonic() + READER_SYNC_MAX_S
-        while time.monotonic() < give_up:
+        # Classification is finite work on a bounded input chunk. A wall-clock
+        # cutoff here would turn an already-received reply into a late/down answer
+        # merely because the reader was descheduled or slow to parse it.
+        while True:
             with self._inbox_lock:
                 since = self._reading_since
             if since is None or since > deadline:
@@ -696,7 +706,7 @@ class PlayerProcess:
             if item[0] == "eof":
                 if not self._eof:
                     self._eof = True  # stdout closed: down at once (exit_reason says why)
-                    self._mark_down(item[1])  # when the reader thread saw the end of stdout
+                    self._mark_down(item[1], "stdout_closed")  # when the reader thread saw the end of stdout
                     self._note("stdout closed: player down")
                 self._resolve(_EXITED)
             else:
@@ -734,7 +744,7 @@ class PlayerProcess:
 
     def _down(self, reason: str, *, resolve: bool = True) -> None:
         """Down now: its process was seen to exit, or a message could not be written to it."""
-        self._mark_down(time.monotonic())
+        self._mark_down(time.monotonic(), reason)
         if self._exit_reason is None:
             self._exit_reason = reason
             self._note(f"player down: {reason}")

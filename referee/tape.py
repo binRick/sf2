@@ -9,6 +9,10 @@ from pathlib import Path
 SIDES = ("P1", "P2")
 
 
+class ScreenshotPathError(ValueError):
+    """A player screenshot directory would expose the private tape."""
+
+
 def _dumps(obj) -> str:
     """JSON that always encodes as UTF-8: a lone surrogate in any string becomes a JSON escape (\\udXXX)."""
     return json.dumps(obj, ensure_ascii=False).encode("utf-8", "backslashreplace").decode("utf-8")
@@ -37,7 +41,7 @@ def shots_dir(game_dir: Path, root: Path | None = None) -> Path:
     if root is not None:
         folder = Path(root) / game_dir.parent.name / game_dir.name
         if folder.resolve() == game_dir.resolve() or folder.resolve().is_relative_to(game_dir.resolve()):
-            raise ValueError("the player screenshot directory overlaps the private tape")
+            raise ScreenshotPathError("the player screenshot directory overlaps the private tape")
         return folder
     return game_dir.parent / f"{game_dir.name}.shots"
 

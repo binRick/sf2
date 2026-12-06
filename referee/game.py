@@ -405,8 +405,8 @@ class _Game:
         p = self.players[side]
         if not task.done():
             if p.deadline is not None and p.deadline <= cutoff:  # its time was up before the down: it is due now
-                # ask is bounded by its deadline, reader catch-up and diagnostic
-                # grace. A short answer timeout must not cut that settlement off.
+                # Finish classifying already-received bytes before adjudication;
+                # a short answer timeout must not cut that settlement off.
                 await asyncio.shield(task)
             else:
                 await p.caught_up(cutoff)
@@ -459,8 +459,19 @@ class _Game:
 
     async def _lost(self) -> dict[str, str]:
         """The players whose process has gone (exit or closed stdout), as {side: reason}."""
-        gone = [s for s, p in self.players.items() if not p.alive]
-        return {s: f"{s} down: {await self.players[s].down_reason()}" for s in gone}
+        reasons = {}
+        while True:
+            # Frame execution and tape writes are synchronous; their reader-thread
+            # observations must be drained before taking a pause/scoring snapshot.
+            for p in self.players.values():
+                p.sync()
+            gone = [s for s, p in self.players.items() if not p.alive and s not in reasons]
+            if not gone:
+                return reasons
+            why = await asyncio.gather(*(self.players[s].down_reason() for s in gone))
+            reasons.update({s: f"{s} down: {reason}" for s, reason in zip(gone, why)})
+            # The diagnostic grace can reveal the other disconnect. Rescan before
+            # returning; with two seats this can add at most one more batch.
 
     def _down(self, d: int, down: dict[str, str], answers: dict[str, Answer] | None = None) -> GameResult:
         """Pause; the game will go on from the last completed decision (self.d). Every completed decision stands,

@@ -41,7 +41,7 @@ Additional natural ROM paths now check every frame's round counters: the untouch
 players together from 0–0 to 1–1; after a P1 KO, later draws lift 1–0 to 1–1 and end the bout without a winner;
 a P1 KO followed by a P2 KO and draws also ends 1–1. No transient two-round winner was observed.
 The six buttons' damage from the same starting range is checked in increasing strength order for punches
-and kicks (measured example: 6/23/31 and 13/23/36).
+and kicks, including exact damage (6/23/31 and 13/23/36). Both KO-leading seats are covered.
 
 The boot script's untouched menu settings are also captured for review:
 [three-star Turbo](media/setup-speed.png) and [equal attack handicaps](media/setup-handicap.png).

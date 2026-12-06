@@ -168,7 +168,8 @@ async def test_stdout_closing_after_its_deadline_keeps_the_decision(cfg, tmp_pat
 
 
 @pytest.mark.parametrize('lost', ['P1','P2'])
-async def test_exit_cannot_erase_a_reply_already_timestamped_by_the_reader(cfg, tmp_path, monkeypatch, lost):
+@pytest.mark.parametrize('reader_delay', [0.02, 5.1])
+async def test_exit_cannot_erase_a_reply_already_timestamped_by_the_reader(cfg, tmp_path, monkeypatch, lost, reader_delay):
     import threading
     from referee import player as player_mod
     received, release = threading.Event(), threading.Event()
@@ -176,7 +177,7 @@ async def test_exit_cannot_erase_a_reply_already_timestamped_by_the_reader(cfg, 
     def delayed(raw, *, overlong):
         if threading.current_thread().name == lost+'-out' and not received.is_set():
             received.set()
-            release.wait(2)
+            release.wait(8)
         return classify(raw, overlong=overlong)
     monkeypatch.setattr(player_mod, '_classify', delayed)
     exits = player(after=0.05)
@@ -188,7 +189,7 @@ async def test_exit_cannot_erase_a_reply_already_timestamped_by_the_reader(cfg, 
         while g.players[lost].down_at is None and time.monotonic()<limit:
             await asyncio.sleep(0.005)
         assert g.players[lost].down_at is not None
-        await asyncio.sleep(0.02)
+        await asyncio.sleep(reader_delay)
         release.set()
         answers, down = await task
         assert down == {} and all(a.status=='ok' for a in answers.values())
@@ -199,27 +200,54 @@ async def test_exit_cannot_erase_a_reply_already_timestamped_by_the_reader(cfg, 
 
 
 @pytest.mark.parametrize('lost', ['P1','P2'])
-async def test_tenth_failure_and_other_disconnect_reset_both_seats_on_resume(cfg, tmp_path, monkeypatch, lost):
+@pytest.mark.parametrize('during_frames', [False,True])
+async def test_tenth_failure_and_other_disconnect_reset_both_seats_on_resume(cfg, tmp_path, monkeypatch, lost, during_frames):
     import dataclasses
     from referee.facts import Facts,Fighter,Phase
     from referee.tape import TapeReader,TapeWriter
     f = Facts(99,Phase.FIGHTING,Fighter(176,205,192,0,'ryu'),Fighter(176,307,192,0,'ken'))
+    close_now = tmp_path/'close-now'
+    prefix_frames = 9*12
     class Counter:
         frame_count=0
         def frame_png(self):return b'png'
         def ram(self):return b''
         def step(self, a,b):
             self.frame_count+=1
+            if during_frames and self.frame_count==prefix_frames+6:
+                close_now.touch()
+                limit=time.monotonic()+1
+                queued=False
+                while not queued and time.monotonic()<limit:
+                    with g.players[lost]._inbox_lock:
+                        queued=any(item[0]=='eof' for item in g.players[lost]._inbox)
+                    if not queued:time.sleep(0.005)
+                assert queued and not g.players[lost]._eof
             return 'frame'
         def save_state(self):return self.frame_count.to_bytes(4,'little')
         def load_state(self,data):self.frame_count=int.from_bytes(data,'little')
     fast = dataclasses.replace(cfg,answer_timeout_s=0.15)
     closes = player(before=0.22, reply="(__import__('os').close(1), __import__('time').sleep(30))")
+    if during_frames:
+        body = ('import os,sys,time,json\nfrom pathlib import Path\n'
+                'for line in sys.stdin:\n'
+                '    if json.loads(line).get("type") != "decide": continue\n'
+                f'    while not Path({str(close_now)!r}).exists(): time.sleep(0.001)\n'
+                '    os.close(1)\n    time.sleep(30)\n')
+        closes=[sys.executable,'-c',body]
     broken = player(reply="json.dumps({'decision':n,'frames':[],'say':'Bad.'})")
     g = await game(fast,tmp_path,closes if lost=='P1' else broken,closes if lost=='P2' else broken)
     g.emu=Counter()
     g.tape=TapeWriter(tmp_path,{},start_state=b'\x00'*4)
     other='P2' if lost=='P1' else 'P1'
+    for d in range(1,10):
+        g.tape.write_state(d,(d*12).to_bytes(4,'little'))
+        g.tape.append({'type':'decision','decision':d,'round':1,'frame_start':(d-1)*12,
+                       'frame_hashes':['frame']*12,'facts':f.to_json(),'wall_asked':d*100,
+                       'answers':{lost:{'status':'ok' if d<=5 else 'late'},other:{'status':'broken'}}})
+    g.d=9
+    g.round_no=1
+    g.emu.frame_count=prefix_frames
     g.failures={lost:4,other:9}
     monkeypatch.setattr(game_mod,'read_facts',lambda ram:f)
     try:
@@ -227,12 +255,50 @@ async def test_tenth_failure_and_other_disconnect_reset_both_seats_on_resume(cfg
         await asyncio.sleep(0.02)
         time.sleep(0.45)
         result=await task
-        assert result.status=='paused' and result.paused_player=='P1,P2' and result.decisions==1
-        assert g.emu.frame_count==12
+        assert result.status=='paused' and result.paused_player=='P1,P2' and result.decisions==10
+        assert g.emu.frame_count==prefix_frames+12
         decisions=[r for r in TapeReader(tmp_path).effective_records() if r['type']=='decision']
-        assert decisions[0]['answers'][lost]['status']=='late'
+        assert decisions[-1]['answers'][lost]['status']=='late'
         resumed=game_mod._Game(Counter(),g.spec,fast,tmp_path,None)
         resumed._open_tape(True)
         assert resumed.failures=={'P1':0,'P2':0}
     finally:
         await stop(g)
+
+
+@pytest.mark.parametrize('lost', ['P1','P2'])
+@pytest.mark.parametrize('exit_callback_first', [False,True])
+async def test_earlier_queued_eof_wins_over_a_later_exit_callback(cfg,tmp_path,lost,exit_callback_first):
+    """Changing callback order cannot keep a move whose opponent replied after the earlier EOF."""
+    from types import SimpleNamespace
+    from referee.player import _classify
+    loop=asyncio.get_running_loop()
+    spec=GameSpec('t',1,1,Seat('a','dummy:idle','ryu'),Seat('b','dummy:idle','ken'),Path('x'),'T',(0,0))
+    g=game_mod._Game(None,spec,cfg,tmp_path,None)
+    async def write(message):pass
+    for side in ('P1','P2'):
+        p=PlayerProcess(side,side,[],tmp_path,tmp_path/f'{side}.log')
+        p._loop=loop
+        p._proc=SimpleNamespace(returncode=None)
+        p._write=write
+        g.players[side]=p
+    task=asyncio.create_task(g._ask_both(messages()))
+    while any(p.deadline is None for p in g.players.values()):await asyncio.sleep(0)
+    earlier=time.monotonic()
+    raw=json.dumps({'decision':1,'frames':[[]]*12,'say':'Ready.'}).encode()
+    who=g.players[lost]
+    other=g.players['P2' if lost=='P1' else 'P1']
+    who._inbox.append(('line',*_classify(raw,overlong=False)[:3],1,earlier))
+    who._inbox.append(('eof',earlier+0.001))
+    other._inbox.append(('line',*_classify(raw,overlong=False)[:3],1,earlier+0.002))
+    time.sleep(0.01)
+    who._proc.returncode=0
+    if exit_callback_first:
+        await who._watch_exit()
+    else:
+        who.sync()
+        await who._watch_exit()
+    answers,down=await task
+    assert set(down)=={lost}
+    assert who.down_at==earlier+0.001 and who.down_cause=='stdout_closed'
+    assert 'stdout_closed' in down[lost]

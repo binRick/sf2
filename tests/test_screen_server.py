@@ -228,3 +228,12 @@ def test_mid_match_screenshot_refusal_is_reported_without_a_traceback(tmp_path, 
     assert _run(refused, None, tmp_path, None) == 1
     err = capsys.readouterr().err
     assert 'refused: screenshot directory became writable' in err and 'Traceback' not in err
+
+
+def test_a_referee_value_error_is_not_misreported_as_a_permission_refusal(tmp_path):
+    import pytest
+    from referee.__main__ import _run
+    async def broken(*args):
+        raise ValueError('a referee bug')
+    with pytest.raises(ValueError,match='a referee bug'):
+        _run(broken,None,tmp_path,None)
