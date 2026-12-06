@@ -102,6 +102,14 @@ was opened before upload. Richard delegated thumbnail choice on December 6.
 The uploaded Short is [Sol's nine-health round](https://youtu.be/HKWML2qHLPM);
 the runtime publication ledger records its verified schedule and Games playlist.
 
+`video/sol-astra-three-health.json` selects Astra's first-round win in game two,
+after the character swap. The saved state after decision 142 confirms Ryu/Astra
+won with three health while Ken/Sol reached the KO state. The three narration
+clips passed speech transcription and raw voice-tail checks. This round cut uses
+its own `highlights-second/` media directory so it does not replace the first
+Short's render or QA results. Richard's December 6 instruction delegates thumbnail
+selection for these releases; previews still precede upload.
+
 The additional `video/zero-health.json` Short comes from finals game two, a source
 not used by the first two Shorts. It explains the natural zero-health live state
 documented in `docs/RAM.md`. The 29.06-second cut passed speech checks, clean audio,

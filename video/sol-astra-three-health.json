@@ -1,0 +1,34 @@
+{
+  "clips": [
+    {
+      "id": "astra-three-health-clutch",
+      "source": "output/raw/game2-astra-ryu.mp4",
+      "start": 15,
+      "end": 40,
+      "heading": "THREE HEALTH.\nSTILL IN THE FIGHT.",
+      "labels": "ASTRA = RYU     SOL = KEN",
+      "result": "ASTRA WINS ROUND ONE\nTHREE HEALTH REMAINING",
+      "title": "Astra Survives on 3 HP Against Sol | Street Fighter II #Shorts",
+      "lines": [
+        {
+          "at": 0,
+          "file": "astra1.mp3",
+          "caption": "THE MODELS SWAP CHARACTERS\nAstra now controls Ryu",
+          "text": "Astra won the first game as Ken. Now it is Ryu. And this round gets dangerously close."
+        },
+        {
+          "at": 16.75,
+          "file": "astra2.mp3",
+          "caption": "ASTRA IS HANGING ON\nEvery health point matters",
+          "text": "Astra falls to three health. Sol has fifteen. One more clean hit could end it."
+        },
+        {
+          "at": 23,
+          "file": "astra3.mp3",
+          "caption": "ASTRA WINS THE ROUND\nThree health remaining",
+          "text": "Astra takes the round with three health left. This one is not over."
+        }
+      ]
+    }
+  ]
+}
