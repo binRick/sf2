@@ -115,3 +115,21 @@ releases it after generation/checks finish or raise an ordinary error. This is
 outside timed player decisions. If an operator forcibly stops that helper,
 inspect both actual process handles and the hold record before resuming anything;
 a PID or status file alone is not proof a process is still the same live job.
+
+### Cooperative GPU access
+
+SF2 qualification and match recording acquire the controller-local
+`/Users/Shared/local-inference.lock` before loading models or starting player clocks.
+They unload only the dedicated SF2 endpoint's models before releasing it. Other
+operators can wrap host TTS/ASR commands with:
+
+```sh
+python3 ~/yt-operator/gpu-lease.py -- uv run voice_script.py
+```
+
+The canonical helper is `scripts/gpu_lease.py`. It passes arguments directly,
+forwards termination signals, and preserves the command's exit status. All jobs
+sharing a GPU must cooperate; the lock does not stop unwrapped commands. Acquire
+on the actual inference host. Work on mini uses a separate mini-local lease at
+`/Volumes/SharedSSD/tournaments/local-inference.lock`, acquired on mini rather
+than through the SMB mount. Referee and player protocol rules are unchanged.

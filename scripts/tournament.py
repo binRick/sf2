@@ -8,6 +8,8 @@ WORK=ROOT/'renders/tournament-20261206'
 SSD=Path('/Volumes/SharedSSD/projects/sf2/tournament-20261206')
 UUID='C655A2F6-DC3D-41CE-B259-CD107B54BCA2'
 from tournament_cache import inventory,select
+from gpu_lease import lease
+GPU_FD=None
 CACHE=WORK/'model-cache'
 ROSTER=json.loads((ROOT/'tournament/roster.json').read_text())
 MODELS={m['id']:m for m in ROSTER['models']}
@@ -131,7 +133,7 @@ def warm(ident,user):
     code='import urllib.request,json; req=urllib.request.Request('+repr(ROSTER['endpoint']+'/api/generate')+',data='+repr(json.dumps(payload).encode())+',headers={"Content-Type":"application/json"}); r=urllib.request.urlopen(req,timeout=1800); print(r.status); r.close()'
     if native(user,code).strip()!=b'200':raise RuntimeError('Model preload failed '+ident)
 
-async def preflight():
+async def _preflight():
     from referee.config import load_config
     from referee.emulator import Emulator
     from referee.facts import read_facts,accepts_input
@@ -212,7 +214,7 @@ def standings():
     ranked=sorted(table.values(),key=lambda x:(-(x['wins']+.5*x['draws']),-x['round_diff'],x['id']))
     write(WORK/'standings.json',ranked);return ranked
 
-def play(f):
+def _play(f):
     guard();dest=profile(f);match=SSD/'tapes'/f['id'];result=match/'practice-1/result.json'
     if result.exists() and json.loads(result.read_text())['status']=='complete':pass
     elif (match/'match.json').exists():raise RuntimeError('Paused game requires explicit reviewed resume: '+str(match))
@@ -224,13 +226,39 @@ def play(f):
             p=subprocess.Popen([str(ROOT/'.venv/bin/python'),'-u','-m','referee','practice',
                 '--p1',player_dir(ACCOUNTS[0],f['p1']),'--p2',player_dir(ACCOUNTS[1],f['p2']),
                 '--games','1','--out',str(match),'--screen','--port','8798'],cwd=dest,
-                stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT)
+                stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,pass_fds=(GPU_FD,))
             write(WORK/'current-process.json',dict(pid=p.pid,fixture=f))
             if p.wait():raise RuntimeError('Referee stopped; tape preserved '+f['id'])
     if not (WORK/'exports'/(f['id']+'.json')).exists():
         status('verifying and rendering',fixture=f);export(f,match/'practice-1')
     standings()
     return json.loads(result.read_text())
+
+def unload_own_models():
+    # This endpoint is the SF2-only service; never unload another task's server.
+    import urllib.request
+    with urllib.request.urlopen(ROSTER['endpoint']+'/api/ps',timeout=30) as r:
+        loaded=json.load(r)['models']
+    for model in loaded:
+        req=urllib.request.Request(ROSTER['endpoint']+'/api/generate',
+            data=json.dumps({'model':model['name'],'keep_alive':0}).encode(),
+            headers={'Content-Type':'application/json'})
+        with urllib.request.urlopen(req,timeout=60) as r:r.read()
+
+async def preflight():
+    # Lease waiting precedes every timed player call.
+    with lease():
+        try:return await _preflight()
+        finally:unload_own_models()
+
+def play(f):
+    global GPU_FD
+    with lease() as fd:
+        GPU_FD=fd
+        try:return _play(f)
+        finally:
+            try:unload_own_models()
+            finally:GPU_FD=None
 
 def worker():
     guard();(WORK/'logs').mkdir(exist_ok=True);(WORK/'exports').mkdir(exist_ok=True)
