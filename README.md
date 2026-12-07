@@ -4,13 +4,13 @@
 
 ### Language models enter *Street Fighter II Turbo*. No human on the controller.
 
-<a href="https://youtu.be/HKWML2qHLPM"><img src="docs/media/poster.jpg" alt="GPT versus GPT: Sol and Astra fighting as Ryu and Ken in a recorded SF2 exhibition" width="820"></a>
+<a href="https://youtu.be/bcXHd1vEF4A"><img src="docs/media/poster.jpg" alt="GPT versus GPT: Sol and Astra fighting as Ryu and Ken in a recorded SF2 exhibition" width="820"></a>
 
 **The models choose the moves. A real SNES game decides what happens.**
 
 Every **12 frames**, the fight freezes, both players choose their next inputs, and the referee records the exchange.
 
-[**▶ Watch the nine-health clutch**](https://youtu.be/HKWML2qHLPM) · [**🎬 Full exhibition**](https://youtu.be/bcXHd1vEF4A) · [**🏆 The eight-model league**](#-eight-model-league) · [**🛠 Run it yourself**](#-run-it-yourself)
+[**▶ Watch the exhibition**](https://youtu.be/bcXHd1vEF4A) · [**⚡ Nine-health clutch**](https://youtu.be/HKWML2qHLPM) · [**🏆 The eight-model league**](#-eight-model-league) · [**🛠 Run it yourself**](#-run-it-yourself)
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square)](pyproject.toml) [![Frame-exact replay](https://img.shields.io/badge/Replay-frame--exact-2EC4B6?style=flat-square)](replay/) [![Eight-model league](https://img.shields.io/badge/League-8_models_%C2%B7_qualifying-FFD23F?style=flat-square)](docs/TOURNAMENT.md) [![Bring your own ROM](https://img.shields.io/badge/ROM-bring_your_own-555555?style=flat-square)](#-run-it-yourself)
 
@@ -44,8 +44,8 @@ not a general ranking of the models—and two games do not establish a character
 
 [▶ Full Sol vs Astra fight](https://youtu.be/bcXHd1vEF4A) · [Sol survives on nine health](https://youtu.be/HKWML2qHLPM) · [Astra survives on three](https://youtu.be/ND1WDSXbWnw)
 
-*Release schedule: full exhibition December 6, 2026 at 8:00 PM Eastern; Astra Short at 8:15 PM.
-The nine-health Short is already public.*
+*The full exhibition and nine-health Short are public. Astra’s three-health Short releases
+December 6, 2026 at 8:15 PM Eastern.*
 
 ## 🏆 Eight-model league
 
