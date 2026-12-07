@@ -33,7 +33,7 @@ an outcome. No generalized intelligence ranking follows from these matches.
 
 - Controller/status: `renders/tournament-20261206/STATUS.json`.
 - Frozen referee, protocol, model IDs and native player hashes: `FREEZE.json`.
-- Model endpoint: loopback port 11438, forwarded privately over SSH.
+- Model endpoint: loopback port 11438 on the controller; no SSH forward.
 - SSD: `/Volumes/SharedSSD/projects/sf2/tournament-20261206` on the rendering host;
   same path over authenticated SMB on the controller.
 - Volume UUID: `C655A2F6-DC3D-41CE-B259-CD107B54BCA2`.
@@ -73,8 +73,8 @@ No winner narration is written before its result is recorded and replay-verified
 
 Initial paired practice found a GPU out-of-memory failure while other jobs held
 most inference memory on the rendering host. No official game had begun. The
-inference service now runs on the controller's larger memory pool, reading the
-same dedicated SSD model store over SMB; the remote service continues downloads.
+inference service now runs on the controller's larger memory pool, using a bounded working cache copied from the dedicated SSD model store; the
+remote service continues downloads.
 The endpoint remains loopback 11438, without an SSH forward. Models are preloaded
 by their assigned SF2 accounts before timed decisions, with no game observation
 or generated strategy in the load request. All entrants receive the same final
@@ -85,3 +85,17 @@ Qualification can run pair by pair while later entrants finish downloading.
 Each missing pair waits only while the downloader PID is confirmed live. All
 eight still must pass before any league game begins. This overlaps cold model
 loading with downloads without changing the roster, inputs or decision deadline.
+
+### Bounded working model cache
+
+Direct memory-mapped reads from SMB proved slow during a cold load. The canonical
+model store remains on SSD. `tournament_cache.py` copies only the current pair's
+blobs and manifests to ignored `renders/tournament-20261206/model-cache/`, hashes
+every blob against its SHA-256 name, and verifies manifest bytes. The cache caps
+pair content at twelve GiB and refuses copies that would leave under three GiB
+free. Between pairs it unloads only the dedicated service's models before evicting
+its own unneeded cached files. SSD originals are never removed. These copies and
+loads happen before the common timed decision window. Installed provenance uses
+the canonical manifest-file SHA-256; newer upstream manifest digests can differ
+and are retained separately by inventory. All eight entrants use the same cache
+and inference engine policy. This is a working copy, not a relocation or backup.

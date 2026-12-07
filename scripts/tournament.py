@@ -3,9 +3,12 @@ import argparse,asyncio,fcntl,hashlib,itertools,json,os,shlex,shutil,subprocess,
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+sys.path.insert(0,str(ROOT/'scripts'))
 WORK=ROOT/'renders/tournament-20261206'
 SSD=Path('/Volumes/SharedSSD/projects/sf2/tournament-20261206')
 UUID='C655A2F6-DC3D-41CE-B259-CD107B54BCA2'
+from tournament_cache import inventory,select
+CACHE=WORK/'model-cache'
 ROSTER=json.loads((ROOT/'tournament/roster.json').read_text())
 MODELS={m['id']:m for m in ROSTER['models']}
 ACCOUNTS=['sf2claude','sf2chatgpt']
@@ -136,16 +139,15 @@ async def preflight():
     from referee import protocol
     from referee.player import PlayerProcess,player_command,run_as_cleanup
     import urllib.request
-    with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags') as r:tags=json.load(r)['models']
-    installed={m['name']:m for m in tags}
+    installed=inventory(SSD/'models',MODELS.values())
 
     with urllib.request.urlopen(ROSTER['endpoint']+'/api/version') as r:engine=json.load(r)
-    write(WORK/'inference-provenance.json',dict(engine=engine,model_store=str(SSD/'models'),observation=ROSTER['observation']))
+    write(WORK/'inference-provenance.json',dict(engine=engine,model_store=str(SSD/'models'),working_cache=str(CACHE),digest_kind='canonical manifest file SHA-256',observation=ROSTER['observation']))
     results=[]
     ids=list(MODELS)
     for a,b in zip(ids[::2],ids[1::2]):
         while True:
-            with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags',timeout=60) as r:installed={m['name']:m for m in json.load(r)['models']}
+            installed=inventory(SSD/'models',MODELS.values())
             missing=[MODELS[k]['model'] for k in [a,b] if MODELS[k]['model'] not in installed]
             if not missing:break
             pull_pid=(SSD/'pulls.pid').read_text().strip()
@@ -161,6 +163,7 @@ async def preflight():
             while not accepts_input(facts.phase):emu.step([],[]);facts=read_facts(emu.ram())
             shot=Path('/Users/Shared/sf2-shots/tournament-preflight.png');shot.write_bytes(emu.frame_png())
         finally:emu.close()
+        select(SSD/'models',CACHE,[MODELS[a]['model'],MODELS[b]['model']],MODELS.values(),ROSTER['endpoint'],status)
         for ident,user in zip([a,b],ACCOUNTS):warm(ident,user)
         players=[]
         try:
@@ -214,6 +217,7 @@ def play(f):
     if result.exists() and json.loads(result.read_text())['status']=='complete':pass
     elif (match/'match.json').exists():raise RuntimeError('Paused game requires explicit reviewed resume: '+str(match))
     else:
+        select(SSD/'models',CACHE,[MODELS[f['p1']]['model'],MODELS[f['p2']]['model']],MODELS.values(),ROSTER['endpoint'],status)
         for ident,user in zip([f['p1'],f['p2']],ACCOUNTS):warm(ident,user)
         status('recording',fixture=f)
         with (WORK/'logs'/(f['id']+'.log')).open('ab') as log:
@@ -237,7 +241,7 @@ def worker():
     checks=json.loads((WORK/'preflight.json').read_text()) if (WORK/'preflight.json').exists() else []
     if {c['model'] for c in checks if c['status']=='ok'}!={m['model'] for m in MODELS.values()}:asyncio.run(preflight())
     import urllib.request
-    with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags') as response:installed={m['name']:m['digest'] for m in json.load(response)['models']}
+    installed={n:m['digest'] for n,m in inventory(SSD/'models',MODELS.values()).items()}
     checks=json.loads((WORK/'preflight.json').read_text())
     if any(installed.get(c['model'])!=c['digest'] for c in checks):raise RuntimeError('Installed model digest changed since preflight')
     expected_fixtures=fixtures(list(MODELS))
@@ -256,8 +260,8 @@ def wait_run():
     while True:
         guard()
         try:
-            with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags',timeout=15) as response:
-                installed={m['name'] for m in json.load(response)['models']}
+            with urllib.request.urlopen(ROSTER['endpoint']+'/api/version',timeout=15) as response:response.read()
+            installed=set(inventory(SSD/'models',MODELS.values()))
             failures=0
         except (urllib.error.URLError,TimeoutError):
             pid=int((WORK/'local-ollama.pid').read_text())
