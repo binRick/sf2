@@ -80,3 +80,8 @@ by their assigned SF2 accounts before timed decisions, with no game observation
 or generated strategy in the load request. All entrants receive the same final
 setup and a fresh full-field preflight. Engine version and installed digests are
 recorded. Slow initial weight loading is not counted as a model's decision time.
+
+Qualification can run pair by pair while later entrants finish downloading.
+Each missing pair waits only while the downloader PID is confirmed live. All
+eight still must pass before any league game begins. This overlaps cold model
+loading with downloads without changing the roster, inputs or decision deadline.

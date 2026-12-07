@@ -138,13 +138,22 @@ async def preflight():
     import urllib.request
     with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags') as r:tags=json.load(r)['models']
     installed={m['name']:m for m in tags}
-    missing=[m['model'] for m in MODELS.values() if m['model'] not in installed]
-    if missing:raise RuntimeError('Missing models: '+', '.join(missing))
+
     with urllib.request.urlopen(ROSTER['endpoint']+'/api/version') as r:engine=json.load(r)
     write(WORK/'inference-provenance.json',dict(engine=engine,model_store=str(SSD/'models'),observation=ROSTER['observation']))
     results=[]
     ids=list(MODELS)
     for a,b in zip(ids[::2],ids[1::2]):
+        while True:
+            with urllib.request.urlopen(ROSTER['endpoint']+'/api/tags',timeout=60) as r:installed={m['name']:m for m in json.load(r)['models']}
+            missing=[MODELS[k]['model'] for k in [a,b] if MODELS[k]['model'] not in installed]
+            if not missing:break
+            pull_pid=(SSD/'pulls.pid').read_text().strip()
+            if not pull_pid.isdigit():raise RuntimeError('Invalid downloader PID')
+            probe=subprocess.run(['ssh','mini','ps -p '+pull_pid+' -o command='],capture_output=True,text=True)
+            if probe.returncode or 'pull_models.py' not in probe.stdout:raise RuntimeError('Missing qualification models after downloads ended: '+str(missing))
+            status('waiting for qualification pair downloads',missing=missing,download_pid=int(pull_pid))
+            time.sleep(30)
         f=dict(id='preflight-'+a+'-'+b,p1=a,p2=b);cfg=load_config(profile(f)/'sf2.toml')
         emu=Emulator(cfg)
         try:
@@ -259,7 +268,7 @@ def wait_run():
             time.sleep(30)
             continue
         missing=[m['model'] for m in MODELS.values() if m['model'] not in installed]
-        if not missing:return worker()
+        if not missing or all(m['model'] in installed for m in list(MODELS.values())[:2]):return worker()
         # Only wait while the actual downloader process is confirmed alive.
         pull_pid=(SSD/'pulls.pid').read_text().strip()
         if not pull_pid.isdigit():raise RuntimeError('Invalid downloader PID')
