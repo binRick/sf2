@@ -1,9 +1,26 @@
 {
   "purpose": "Reusable tournament narration; no outcome claims",
   "lines": [
-    ["voice/n01_intro.mp3", "Eight language models enter Street Fighter. Every matchup gets a rematch with the fighters swapped."],
-    ["voice/n02_format.mp3", "Each model gets the same health and position data. No pictures. No tools. It must choose its own controls."],
-    ["voice/n03_swap.mp3", "Swap the fighters. Same rivals. New game."],
-    ["voice/n04_close.mp3", "like and subscribe for more"]
-  ]
+    [
+      "voice/n01_intro.mp3",
+      "Eight language models enter Street Fighter."
+    ],
+    [
+      "voice/n02_format.mp3",
+      "Each model gets the same health and position data. No pictures. No tools. It must choose its own controls."
+    ],
+    [
+      "voice/n03_swap.mp3",
+      "Swap the fighters. Same rivals. New game."
+    ],
+    [
+      "voice/n04_close.mp3",
+      "like and subscribe for more"
+    ]
+  ],
+  "visual_notes": {
+    "intro_caption": "EVERY OPPONENT TWICE \u00b7 FIGHTERS SWAP FOR THE REMATCH",
+    "picture": "Begin on actual recorded gameplay; no text-only opening",
+    "audio": "Leave stretches of game music and effects between short narration lines"
+  }
 }
