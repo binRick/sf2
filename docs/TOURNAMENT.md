@@ -133,3 +133,9 @@ sharing a GPU must cooperate; the lock does not stop unwrapped commands. Acquire
 on the actual inference host. Work on mini uses a separate mini-local lease at
 `/Volumes/SharedSSD/tournaments/local-inference.lock`, acquired on mini rather
 than through the SMB mount. Referee and player protocol rules are unchanged.
+
+Qualification receipts also bind each successful answer to the frozen field's
+bytes, inference-engine version, and installed model-manifest digest. Receipts
+from another field or engine, missing provenance, duplicate entrants, and changed
+weights cannot unlock recordings. An engine experiment therefore requires fresh
+qualification before official games.

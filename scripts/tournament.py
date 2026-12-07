@@ -9,6 +9,7 @@ SSD=Path('/Volumes/SharedSSD/projects/sf2/tournament-20261206')
 UUID='C655A2F6-DC3D-41CE-B259-CD107B54BCA2'
 from tournament_cache import inventory,select
 from gpu_lease import lease
+from tournament_qualification import identity as qualification_identity, valid as qualification_valid
 GPU_FD=None
 CACHE=WORK/'model-cache'
 ROSTER=json.loads((ROOT/'tournament/roster.json').read_text())
@@ -145,6 +146,7 @@ async def _preflight():
 
     with urllib.request.urlopen(ROSTER['endpoint']+'/api/version') as r:engine=json.load(r)
     write(WORK/'inference-provenance.json',dict(engine=engine,model_store=str(SSD/'models'),working_cache=str(CACHE),digest_kind='canonical manifest file SHA-256',observation=ROSTER['observation']))
+    qualification=qualification_identity((WORK/'FREEZE.json').read_bytes(),engine)
     results=[]
     ids=list(MODELS)
     for a,b in zip(ids[::2],ids[1::2]):
@@ -175,7 +177,7 @@ async def _preflight():
                 await p.start(protocol.hello(info.ai,side,char,cfg));players.append((p,side,char,info))
             answers=await asyncio.gather(*(p.ask(protocol.decide(1,'preflight',1,1,1,side,char,shot,facts),60) for p,side,char,info in players))
             for (p,side,char,info),answer in zip(players,answers):
-                result=dict(model=info.model,status=answer.status,seconds=answer.seconds,error=answer.error,digest=installed[info.model]['digest'])
+                result=dict(qualification=qualification,model=info.model,status=answer.status,seconds=answer.seconds,error=answer.error,digest=installed[info.model]['digest'])
                 results.append(result);write(WORK/'preflight.json',results);print(json.dumps(result),flush=True)
                 if answer.status!='ok':raise RuntimeError('Model preflight failed '+info.model)
         finally:
@@ -266,12 +268,14 @@ def worker():
     write(WORK/'worker-process.json',dict(pid=os.getpid()))
     subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(os.getpid())],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     remote('mkdir -p '+shlex.quote(str(SSD/'tmp'))+' '+shlex.quote(str(SSD/'output')))
-    checks=json.loads((WORK/'preflight.json').read_text()) if (WORK/'preflight.json').exists() else []
-    if {c['model'] for c in checks if c['status']=='ok'}!={m['model'] for m in MODELS.values()}:asyncio.run(preflight())
     import urllib.request
+    with urllib.request.urlopen(ROSTER['endpoint']+'/api/version',timeout=15) as response:engine=json.load(response)
+    qualification=qualification_identity((WORK/'FREEZE.json').read_bytes(),engine)
     installed={n:m['digest'] for n,m in inventory(SSD/'models',MODELS.values()).items()}
+    checks=json.loads((WORK/'preflight.json').read_text()) if (WORK/'preflight.json').exists() else []
+    if not qualification_valid(checks,MODELS.values(),installed,qualification):asyncio.run(preflight())
     checks=json.loads((WORK/'preflight.json').read_text())
-    if any(installed.get(c['model'])!=c['digest'] for c in checks):raise RuntimeError('Installed model digest changed since preflight')
+    if not qualification_valid(checks,MODELS.values(),installed,qualification):raise RuntimeError('Qualification does not match frozen field, engine and installed models')
     expected_fixtures=fixtures(list(MODELS))
     if json.loads((WORK/'fixtures.json').read_text())!=expected_fixtures:raise RuntimeError('Fixture schedule changed')
     for f in expected_fixtures:play(f)
