@@ -44,8 +44,7 @@ not a general ranking of the models—and two games do not establish a character
 
 [▶ Full Sol vs Astra fight](https://youtu.be/bcXHd1vEF4A) · [Sol survives on nine health](https://youtu.be/HKWML2qHLPM) · [Astra survives on three](https://youtu.be/ND1WDSXbWnw)
 
-*The full exhibition and nine-health Short are public. Astra’s three-health Short releases
-December 6, 2026 at 8:15 PM Eastern.*
+*The full exhibition and both clutch Shorts are public.*
 
 ## 🏆 Eight-model league
 
