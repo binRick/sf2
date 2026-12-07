@@ -107,3 +107,11 @@ valid throughout that game. It does not call a drawn round a loss, infer motives
 attribute seat effects to a character, award a champion, or publish automatically.
 Run it after new export receipts appear; its output is editorial evidence for
 review, not a finished script or a new model ranking.
+
+Voice work is serialized against timed player inference. The production helper
+waits for a safe cache-copy or replay-export interval, records an operational
+hold in `voice/gpu-hold.json`, temporarily holds the tournament supervisor, then
+releases it after generation/checks finish or raise an ordinary error. This is
+outside timed player decisions. If an operator forcibly stops that helper,
+inspect both actual process handles and the hold record before resuming anything;
+a PID or status file alone is not proof a process is still the same live job.
