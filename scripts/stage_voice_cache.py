@@ -1,5 +1,5 @@
 """Materialize exact cached voice/ASR snapshots locally, preserving canonical SSD assets."""
-import hashlib,json,re,shutil,sys
+import hashlib,json,re,shutil,sys,urllib.request,urllib.error,urllib.parse
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -13,6 +13,24 @@ def sha(p):
   for b in iter(lambda:f.read(4*1024**2),b''):h.update(b)
  return h.hexdigest()
 
+def upstream_sha(repo,revision,relative):
+ # Archive storage keys are not necessarily SHA-256. Use the pinned provider's
+ # linked ETag for weight files, and measure all copied bytes independently.
+ if Path(relative).suffix not in ['.safetensors','.npz','.bin']:return None
+ repo_id=repo.removeprefix('models--').replace('--','/',1)
+ url='https://huggingface.co/'+repo_id+'/resolve/'+revision+'/'+urllib.parse.quote(str(relative))
+ class NoRedirect(urllib.request.HTTPRedirectHandler):
+  def redirect_request(self,*args,**kwargs):return None
+ try:
+  response=urllib.request.build_opener(NoRedirect).open(urllib.request.Request(url,method='HEAD'),timeout=30)
+  headers=response.headers;response.close()
+ except urllib.error.HTTPError as e:
+  if e.code not in [301,302,307,308]:raise
+  headers=e.headers
+ expected=headers.get('X-Linked-ETag',headers.get('ETag','')).strip('"')
+ if not re.fullmatch('[a-f0-9]{64}',expected):raise RuntimeError('No pinned upstream weight SHA-256 for '+str(relative))
+ return expected
+
 def main():
  guard();source=Path.home()/'.cache/huggingface/hub';target=WORK/'voice-hf-cache/hub';rows=[]
  for name in REPOS:
@@ -21,8 +39,10 @@ def main():
   snap=repo/'snapshots'/revision;out=target/name/'snapshots'/revision
   for p in sorted(snap.rglob('*')):
    if not p.is_file():continue
-   rel=p.relative_to(snap);dest=out/rel;expected=p.resolve().name;size=p.stat().st_size
-   if dest.is_file() and dest.stat().st_size==size and re.fullmatch('[a-f0-9]{64}',expected) and sha(dest)==expected:
+   rel=p.relative_to(snap);dest=out/rel;expected=upstream_sha(name,revision,rel);size=p.stat().st_size
+   partial=dest.with_suffix(dest.suffix+'.partial')
+   if expected and not dest.exists() and partial.is_file() and partial.stat().st_size==size and sha(partial)==expected:partial.replace(dest)
+   if dest.is_file() and dest.stat().st_size==size and expected and sha(dest)==expected:
     digest=expected
    else:
     if shutil.disk_usage(WORK).free<size+3*1024**3:raise RuntimeError('Insufficient safe voice working space')
@@ -34,9 +54,9 @@ def main():
       if copied-last>=256*1024**2:
        print(json.dumps(dict(phase='copying',repo=name,file=str(rel),bytes=copied,total=size)),flush=True);last=copied
     digest=h.hexdigest()
-    if copied!=size or sha(tmp)!=digest or (re.fullmatch('[a-f0-9]{64}',expected) and digest!=expected):raise RuntimeError('Voice cache hash mismatch '+str(rel))
+    if copied!=size or sha(tmp)!=digest or (expected is not None and digest!=expected):raise RuntimeError('Voice cache hash mismatch '+str(rel))
     tmp.replace(dest)
-   rows.append(dict(repo=name,revision=revision,file=str(rel),bytes=size,sha256=digest,source=str(p.resolve())))
+   rows.append(dict(repo=name,revision=revision,file=str(rel),bytes=size,sha256=digest,upstream_sha256=expected,source=str(p.resolve())))
   refs=target/name/'refs';refs.mkdir(parents=True,exist_ok=True);(refs/'main').write_text(revision)
  proof=dict(phase='verified',files=len(rows),bytes=sum(r['bytes'] for r in rows),files_sha256=rows)
  (WORK/'voice-hf-cache/verification.json').write_text(json.dumps(proof,indent=2)+'\n');print(json.dumps({k:v for k,v in proof.items() if k!='files_sha256'}),flush=True)
