@@ -99,3 +99,11 @@ loads happen before the common timed decision window. Installed provenance uses
 the canonical manifest-file SHA-256; newer upstream manifest digests can differ
 and are retained separately by inventory. All eight entrants use the same cache
 and inference engine policy. This is a working copy, not a relocation or backup.
+
+`scripts/tournament_editorial.py` indexes only completed, replay-verified exports.
+It proposes round comebacks, low-health finishes, paired sweeps and splits,
+repeated seat wins, and faster-responder losses when both players' decisions were
+valid throughout that game. It does not call a drawn round a loss, infer motives,
+attribute seat effects to a character, award a champion, or publish automatically.
+Run it after new export receipts appear; its output is editorial evidence for
+review, not a finished script or a new model ranking.
