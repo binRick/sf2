@@ -1,16 +1,49 @@
 {
-  "id": "sf2-league-20261206-v3",
+  "id": "sf2-league-20261206-v4",
   "endpoint": "http://127.0.0.1:11438",
   "observation": "facts only; no screenshot sent to the models",
   "deadline_seconds": 60,
   "models": [
-    {"id":"qwen3-4b","label":"QWEN3 4B","model":"qwen3:4b","think":false},
-    {"id":"qwen25-3b","label":"QWEN 2.5 3B","model":"qwen2.5:3b"},
-    {"id":"llama32-3b","label":"LLAMA 3.2 3B","model":"llama3.2:3b"},
-    {"id":"gemma3-4b","label":"GEMMA3 4B","model":"gemma3:4b"},
-    {"id":"phi4-mini","label":"PHI4 MINI","model":"phi4-mini:3.8b"},
-    {"id":"granite33-2b","label":"GRANITE 3.3 2B","model":"granite3.3:2b"},
-    {"id":"mistral-7b","label":"MISTRAL 7B","model":"mistral:7b"},
-    {"id":"deepseek-r1-7b","label":"DEEPSEEK R1 7B","model":"deepseek-r1:7b","think":false}
+    {
+      "id": "qwen3-4b",
+      "label": "QWEN3 4B",
+      "model": "qwen3:4b",
+      "think": false
+    },
+    {
+      "id": "qwen25-3b",
+      "label": "QWEN 2.5 3B",
+      "model": "qwen2.5:3b"
+    },
+    {
+      "id": "llama32-3b",
+      "label": "LLAMA 3.2 3B",
+      "model": "llama3.2:3b"
+    },
+    {
+      "id": "gemma3-4b",
+      "label": "GEMMA3 4B",
+      "model": "gemma3:4b"
+    },
+    {
+      "id": "phi4-mini",
+      "label": "PHI4 MINI",
+      "model": "phi4-mini:3.8b"
+    },
+    {
+      "id": "granite33-2b",
+      "label": "GRANITE 3.3 2B",
+      "model": "granite3.3:2b"
+    },
+    {
+      "id": "mistral-7b",
+      "label": "MISTRAL 7B",
+      "model": "mistral:7b"
+    },
+    {
+      "id": "gemma2-2b",
+      "label": "GEMMA2 2B",
+      "model": "gemma2:2b"
+    }
   ]
 }

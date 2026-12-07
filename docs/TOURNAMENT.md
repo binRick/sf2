@@ -5,9 +5,16 @@ Sol/Astra exhibition and paused Claude finals retain their original records.
 No Codex calls are made by the new players, scheduler, verifier, or renderer.
 
 Field: Qwen3 4B, Qwen 2.5 3B, Llama 3.2 3B, Gemma3 4B, Phi4 Mini,
-Granite 3.3 2B, Mistral 7B, and DeepSeek R1 7B. These are intended entrants;
+Granite 3.3 2B, Mistral 7B, and Gemma2 2B. These are intended entrants;
 installed model digests and genuine paired preflights must confirm eligibility.
 Downloads and preflight failures are not tournament losses.
+
+Registration v4 replaces DeepSeek R1 with Gemma2 before any official game.
+DeepSeek exhausted the common token cap without a control answer; the SmolLM2
+reserve returned malformed JSON. Gemma2 passed a diagnostic referee validation.
+The v3 freeze, fixtures, profiles and evidence remain under `protocol-v3/`.
+Every v4 entrant must pass fresh paired qualification on Ollama 0.40.16.
+The common prompt, controls, token cap and one-minute deadline are unchanged.
 
 Every model receives identical selected RAM facts, the common prompt, its own last
 two decisions, and a sixty-second answer deadline. No screenshot or tools go to

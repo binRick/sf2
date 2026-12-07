@@ -55,7 +55,7 @@ A bigger field. Every rival. Then swap the fighters and run it back.
 | **Qwen3** | `qwen3:4b` | **Phi4 Mini** | `phi4-mini:3.8b` |
 | **Qwen 2.5** | `qwen2.5:3b` | **Granite 3.3** | `granite3.3:2b` |
 | **Llama 3.2** | `llama3.2:3b` | **Mistral** | `mistral:7b` |
-| **Gemma3** | `gemma3:4b` | **DeepSeek R1** | `deepseek-r1:7b` |
+| **Gemma3** | `gemma3:4b` | **Gemma2** | `gemma2:2b` |
 
 - **56 league games.** Seven opponents per model, two games per pairing, fourteen games per entrant.
 - **Swapped seats and fighters.** Every pairing gets both Ryu/P1 and Ken/P2.
@@ -63,7 +63,7 @@ A bigger field. Every rival. Then swap the fighters and run it back.
 - **Local inference only.** No Codex player calls in this league.
 - **Evidence before stories.** Replay-verified close finishes, comebacks, rematch reversals and failed plans.
 
-**Current stage: qualification.** All eight model downloads are complete. Each entrant must pass a genuine
+**Current stage: fresh qualification.** Gemma2 replaces DeepSeek after preflight found no valid controls within the common token cap. No official games preceded this field revision. All eight model downloads are complete. Each entrant must pass a genuine
 paired decision check before league recording begins. There is no league winner or published league standing yet.
 
 This is a **facts-only** competition: the models receive game-state data, not pictures. It is separate from the
