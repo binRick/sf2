@@ -26,6 +26,14 @@ def status(phase,**kw):
     d=dict(phase=phase,time=time.time(),**kw);write(WORK/'STATUS.json',d);print(json.dumps(d),flush=True)
 def guard():
     if not (SSD/'models').is_dir():raise RuntimeError('Local tournament model store missing')
+    memory_guard()
+def memory_guard(minimum=35):
+    # An overnight run on 2026-12-09 hit a watchdog panic under memory pressure; wait for headroom.
+    while True:
+        out=subprocess.run(['memory_pressure'],capture_output=True,text=True).stdout
+        free=int(out.rsplit('free percentage:',1)[1].split('%')[0])
+        if free>=minimum:return
+        status('waiting for system memory headroom',free_percent=free,minimum=minimum);time.sleep(60)
 def native(user,code,data=b''):
     return subprocess.check_output(['sudo','-n','-u',user,'-H','/usr/bin/python3','-c',code],input=data,cwd='/Users/Shared')
 def player_dir(user,model):return f'/Users/{user}/tournaments/{ROSTER["id"]}/{model}/player'
@@ -210,6 +218,16 @@ def standings():
 def _play(f):
     guard();dest=profile(f);match=SSD/'tapes'/f['id'];result=match/'practice-1/result.json'
     if result.exists() and json.loads(result.read_text())['status']=='complete':pass
+    elif (match/'match.json').exists() and os.environ.get('SF2_RESUME_APPROVED')==f['id']:
+        # Richard approved resuming this interrupted game; the referee continues its own tape.
+        select(SSD/'models',CACHE,[MODELS[f['p1']]['model'],MODELS[f['p2']]['model']],MODELS.values(),ROSTER['endpoint'],status)
+        for ident,user in zip([f['p1'],f['p2']],ACCOUNTS):warm(ident,user)
+        status('recording (resumed)',fixture=f)
+        with (WORK/'logs'/(f['id']+'.log')).open('ab') as log:
+            p=subprocess.Popen([str(ROOT/'.venv/bin/python'),'-u','-m','referee','resume',str(match),'--screen','--port','8798'],cwd=dest,
+                stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,pass_fds=(GPU_FD,))
+            write(WORK/'current-process.json',dict(pid=p.pid,fixture=f))
+            if p.wait():raise RuntimeError('Referee stopped; tape preserved '+f['id'])
     elif (match/'match.json').exists():raise RuntimeError('Paused game requires explicit reviewed resume: '+str(match))
     else:
         select(SSD/'models',CACHE,[MODELS[f['p1']]['model'],MODELS[f['p2']]['model']],MODELS.values(),ROSTER['endpoint'],status)
