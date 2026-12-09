@@ -264,6 +264,8 @@ async def preflight():
 
 def play(f):
     global GPU_FD
+    # Narration jobs create HOLD between games so voice generation never overlaps timed play.
+    while (WORK/'HOLD').exists():status('held between games for narration',next_fixture=f);time.sleep(30)
     with lease() as fd:
         GPU_FD=fd
         try:return _play(f)

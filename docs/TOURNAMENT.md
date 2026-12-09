@@ -146,3 +146,13 @@ bytes, inference-engine version, and installed model-manifest digest. Receipts
 from another field or engine, missing provenance, duplicate entrants, and changed
 weights cannot unlock recordings. An engine experiment therefore requires fresh
 qualification before official games.
+
+### Memory headroom (2026-12-09)
+
+An overnight league game ended in a kernel watchdog panic. Each llama-server's
+host prompt cache grew to about 8 GiB, filling swap. Start the dedicated service
+with `LLAMA_ARG_CACHE_RAM=1024` (prompt reuse only; outputs and the engine
+version are unchanged). The worker waits for 35% free memory before each game,
+and pauses between games while `renders/tournament-20261206/HOLD` exists so
+narration never overlaps timed play. An interrupted game resumes only when
+`SF2_RESUME_APPROVED` names its fixture.
