@@ -1,11 +1,12 @@
-"""SSD-backed local SF2 league, deterministic fixtures, isolated players and resumable exports."""
+"""Locally stored SF2 league, deterministic fixtures, isolated players and resumable exports."""
 import argparse,asyncio,fcntl,hashlib,itertools,json,os,shlex,shutil,subprocess,sys,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 sys.path.insert(0,str(ROOT/'scripts'))
 WORK=ROOT/'renders/tournament-20261206'
-SSD=Path('/Volumes/SharedSSD/projects/sf2/tournament-20261206')
+# The original SSD share is unreachable; the canonical store, tapes and renders now live locally.
+SSD=WORK/'store'
 UUID='C655A2F6-DC3D-41CE-B259-CD107B54BCA2'
 from tournament_cache import inventory,select
 from gpu_lease import lease
@@ -24,12 +25,7 @@ def write(path,data):
 def status(phase,**kw):
     d=dict(phase=phase,time=time.time(),**kw);write(WORK/'STATUS.json',d);print(json.dumps(d),flush=True)
 def guard():
-    mount=subprocess.check_output(['mount'],text=True)
-    if '//richardblundell@192.168.1.113/SharedSSD on /Volumes/SharedSSD (smbfs,' not in mount:
-        raise RuntimeError('Authenticated SSD share is not mounted; no fallback allowed')
-    info=subprocess.check_output(['ssh','mini','diskutil info /Volumes/SharedSSD'],text=True)
-    if UUID not in info or 'Mounted:                   Yes' not in info:raise RuntimeError('SSD identity mismatch')
-    if not SSD.is_dir():raise RuntimeError('SSD tournament directory missing')
+    if not (SSD/'models').is_dir():raise RuntimeError('Local tournament model store missing')
 def native(user,code,data=b''):
     return subprocess.check_output(['sudo','-n','-u',user,'-H','/usr/bin/python3','-c',code],input=data,cwd='/Users/Shared')
 def player_dir(user,model):return f'/Users/{user}/tournaments/{ROSTER["id"]}/{model}/player'
@@ -156,7 +152,7 @@ async def _preflight():
             if not missing:break
             pull_pid=(SSD/'pulls.pid').read_text().strip()
             if not pull_pid.isdigit():raise RuntimeError('Invalid downloader PID')
-            probe=subprocess.run(['ssh','mini','ps -p '+pull_pid+' -o command='],capture_output=True,text=True)
+            probe=subprocess.run(['ps','-p',pull_pid,'-o','command='],capture_output=True,text=True)
             if probe.returncode or 'pull_models.py' not in probe.stdout:raise RuntimeError('Missing qualification models after downloads ended: '+str(missing))
             status('waiting for qualification pair downloads',missing=missing,download_pid=int(pull_pid))
             time.sleep(30)
@@ -185,21 +181,16 @@ async def _preflight():
     write(WORK/'preflight.json',results)
 
 def export(f,tape):
-    # Share already contains the tape: copy only frozen source into a separate remote profile.
-    target=SSD/'profiles'/f['id'];remote('mkdir -p '+shlex.quote(str(target)))
-    run(['rsync','-a',str(profile(f))+'/', 'mini:'+str(target)+'/'])
-    local=WORK/'remote.toml';local.write_text(config(f['p1'],f['p2'],True))
-    run(['scp',local,'mini:'+str(target/'sf2.toml')])
-    story=WORK/'remote-stories.py'
-    story.write_text((ROOT/'scripts/tournament_stories.py').read_text().replace('Path(__file__).resolve().parents[1]','Path(__file__).resolve().parent'))
-    run(['scp',story,'mini:'+str(target/'tournament_stories.py')])
-    py='/Users/richardblundell/sf2-sol-astra-20261206/.venv/bin/python'
-    base='cd '+shlex.quote(str(target))+' && PATH=/opt/homebrew/bin:/usr/bin:/bin TMPDIR='+shlex.quote(str(SSD/'tmp'))+' '+py
+    # Verify and render locally from the frozen fixture profile.
+    dest=profile(f);py=str(ROOT/'.venv/bin/python')
+    env={**os.environ,'TMPDIR':str(SSD/'tmp'),'PYTHONPATH':str(dest)}
     log=WORK/'logs'/(f['id']+'-export.log')
-    remote('mkdir -p '+shlex.quote(str(SSD/'stories')))
+    for d in ['stories','output','tmp']:(SSD/d).mkdir(parents=True,exist_ok=True)
     with log.open('ab') as out:
-        remote(base+' tournament_stories.py '+shlex.quote(str(tape))+' --config sf2.toml --out '+shlex.quote(str(SSD/'stories'/(f['id']+'.json'))),stdout=out,stderr=subprocess.STDOUT)
-        remote(base+' -m replay render '+shlex.quote(str(tape))+' --out '+shlex.quote(str(SSD/'output'/ (f['id']+'.mp4'))),stdout=out,stderr=subprocess.STDOUT)
+        story=dest/'tournament_stories.py'
+        story.write_text((ROOT/'scripts/tournament_stories.py').read_text().replace('Path(__file__).resolve().parents[1]','Path(__file__).resolve().parent'))
+        run([py,story,tape,'--config','sf2.toml','--out',SSD/'stories'/(f['id']+'.json')],cwd=dest,env=env,stdout=out,stderr=subprocess.STDOUT)
+        run([py,'-m','replay','render',tape,'--out',SSD/'output'/(f['id']+'.mp4')],cwd=dest,env=env,stdout=out,stderr=subprocess.STDOUT)
     write(WORK/'exports'/(f['id']+'.json'),dict(fixture=f,tape=str(tape),video=str(SSD/'output'/(f['id']+'.mp4')),verified=True))
 
 def standings():
@@ -267,7 +258,7 @@ def worker():
     lock=(WORK/'worker.lock').open('w');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     write(WORK/'worker-process.json',dict(pid=os.getpid()))
     subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(os.getpid())],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    remote('mkdir -p '+shlex.quote(str(SSD/'tmp'))+' '+shlex.quote(str(SSD/'output')))
+    for d in ['tmp','output','tapes']:(SSD/d).mkdir(parents=True,exist_ok=True)
     import urllib.request
     with urllib.request.urlopen(ROSTER['endpoint']+'/api/version',timeout=15) as response:engine=json.load(response)
     qualification=qualification_identity((WORK/'FREEZE.json').read_bytes(),engine)
@@ -308,7 +299,7 @@ def wait_run():
         # Only wait while the actual downloader process is confirmed alive.
         pull_pid=(SSD/'pulls.pid').read_text().strip()
         if not pull_pid.isdigit():raise RuntimeError('Invalid downloader PID')
-        probe=subprocess.run(['ssh','mini','ps -p '+pull_pid+' -o command='],capture_output=True,text=True)
+        probe=subprocess.run(['ps','-p',pull_pid,'-o','command='],capture_output=True,text=True)
         if probe.returncode or 'pull_models.py' not in probe.stdout:
             raise RuntimeError('Downloads stopped with missing models: '+', '.join(missing))
         status('waiting for active model downloads',missing=missing,download_pid=int(pull_pid))

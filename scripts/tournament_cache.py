@@ -1,5 +1,5 @@
 """Bounded, checksum-verified working copy of two SSD models; originals stay on SSD."""
-import hashlib,json,shutil,time,urllib.request
+import hashlib,json,os,shutil,time,urllib.request
 from pathlib import Path
 
 MIN_FREE=3*1024**3
@@ -51,6 +51,13 @@ def select(store,cache,names,models,endpoint,status):
         if target.is_file() and target.stat().st_size==layer['size'] and hashfile(target)==expected:continue
         if shutil.disk_usage(cache).free<layer['size']+MIN_FREE:raise RuntimeError('Insufficient safe working-cache space')
         source=store/'blobs'/name;temp=target.with_suffix('.partial');h=hashlib.sha256();copied=0;last=0
+        if temp.exists():temp.unlink()
+        try:
+            # Same local volume: a hard link avoids duplicating weights; the checksum is still verified.
+            os.link(source,temp)
+            if hashfile(temp)!=expected:raise RuntimeError('Cache link checksum mismatch '+name)
+            temp.replace(target);continue
+        except OSError:pass
         status('copying verified model working cache',blob=name,bytes=0,total=layer['size'])
         with source.open('rb') as src,temp.open('wb') as dst:
             for block in iter(lambda:src.read(4*1024**2),b''):
